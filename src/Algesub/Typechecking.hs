@@ -1,3 +1,5 @@
+{- HLINT ignore "Use newtype instead of data" -}
+
 module Algesub.Typechecking where
 
 import Algesub.Grammar
@@ -8,8 +10,7 @@ import Control.Monad.Reader (ReaderT, asks)
 import Data.Foldable (find)
 
 data TcCtx pos = TcCtx
-  { _termScope :: [(TmName pos, Ty pos)],
-    _dataScope :: [(TyName, Data pos)]
+  { _termScope :: [(TmName pos, Ty pos)]
   }
 
 makeLenses ''TcCtx
@@ -30,12 +31,6 @@ data TcErr pos
   | MalscopedVarTcErr (TmName pos)
 
 type TcM pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
-
-matchTmName :: TmName pos -> TmName pos -> Bool
-matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
-
-matchTyName :: TyName -> TyName -> Bool
-matchTyName (TyName s1) (TyName s2) = s1 == s2
 
 -- | Unifies two types, or throws if they fail to unify. Ignores positions.
 unifyTy :: (Monad m) => Tm pos -> Ty pos -> Ty pos -> TcM pos m ()
@@ -71,8 +66,8 @@ infer (OmegaTm p delta xi f x b) = do
   beta <-
     locally
       termScope
-      ( [ (x, FAppTy delta (OmegaVarTy (OmegaVar p f x))),
-          (f, ArrTy (OmegaVarTy (OmegaVar p f x)) xi)
+      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p f x))),
+          (f, ArrTy (OmegaConstTy (OmegaConst p f x)) xi)
         ]
           ++
       )
@@ -82,22 +77,10 @@ infer (LetTm _ x alpha a b) = do
   check alpha a
   locally termScope ((x, alpha) :) $
     infer b
-infer (DataTm _ delta d a) =
-  locally dataScope ((delta, d) :) $
-    infer a
 infer (CoercionTm c a) = do
   let (alpha, beta) = fromCoercionToArrow c
   check alpha a
   return beta
-
--- | From a coercion to its domain and codomain.
-fromCoercionToArrow :: Coercion pos -> (Ty pos, Ty pos)
-fromCoercionToArrow (CataCoercion _ xi delta) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
-fromCoercionToArrow (RollCoercion _ delta) = (FAppTy delta (DatTy delta), DatTy delta)
-fromCoercionToArrow (UnrollCoercion _ delta) = (DatTy delta, FAppTy delta (DatTy delta))
-fromCoercionToArrow (CovariantCoercion _ delta c) =
-  let (alpha, beta) = fromCoercionToArrow c
-   in (FAppTy delta alpha, FAppTy delta beta)
 
 check :: (Monad m) => Ty pos -> Tm pos -> TcM pos m ()
 check alpha a = unifyTy a alpha =<< infer a

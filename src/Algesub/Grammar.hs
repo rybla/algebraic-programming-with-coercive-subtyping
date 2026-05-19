@@ -12,7 +12,12 @@ data Ty pos
   | -- | datatype (datatypes do NOT have type parameters); D
     DatTy TyName
   | -- | omega type variable; X
-    OmegaVarTy (OmegaVar pos)
+    OmegaConstTy (OmegaConst pos)
+  | -- | type variable
+    VarTy TyVar
+  deriving (Show, Eq)
+
+data TyVar = TyVar Int
   deriving (Show, Eq)
 
 data Tm pos
@@ -30,10 +35,19 @@ data Tm pos
     OmegaTm pos TyName (Ty pos) (TmName pos) (TmName pos) (Tm pos)
   | -- | term definition; let x = a in b
     LetTm pos (TmName pos) (Ty pos) (Tm pos) (Tm pos)
-  | -- | datatype definition; let data A = ... in a
-    DataTm pos TyName (Data pos) (Tm pos)
   | -- coercion on a term; (c) a
     CoercionTm (Coercion pos) (Tm pos)
+  deriving (Show, Eq)
+
+posOfTm :: Tm pos -> pos
+posOfTm (VarTm p _) = p
+posOfTm (LamTm p _ _ _) = p
+posOfTm (AppTm p _ _) = p
+posOfTm (OmegaTm p _ _ _ _ _) = p
+posOfTm (LetTm p _ _ _ _) = p
+posOfTm (CoercionTm c _) = posOfCoercion c
+
+data DataDef pos = DataDef TyName (Data pos) (Tm pos)
   deriving (Show, Eq)
 
 data Data pos = Data [DataVariant pos]
@@ -69,11 +83,32 @@ data Coercion pos
       (Coercion pos)
   deriving (Show, Eq)
 
+posOfCoercion :: Coercion pos -> pos
+posOfCoercion (CataCoercion p _ _) = p
+posOfCoercion (RollCoercion p _) = p
+posOfCoercion (UnrollCoercion p _) = p
+posOfCoercion (CovariantCoercion p _ _) = p
+
+-- | From a coercion to its domain and codomain.
+fromCoercionToArrow :: Coercion pos -> (Ty pos, Ty pos)
+fromCoercionToArrow (CataCoercion _ xi delta) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
+fromCoercionToArrow (RollCoercion _ delta) = (FAppTy delta (DatTy delta), DatTy delta)
+fromCoercionToArrow (UnrollCoercion _ delta) = (DatTy delta, FAppTy delta (DatTy delta))
+fromCoercionToArrow (CovariantCoercion _ delta c) =
+  let (alpha, beta) = fromCoercionToArrow c
+   in (FAppTy delta alpha, FAppTy delta beta)
+
 data TyName = TyName String
   deriving (Show, Eq, Ord)
+
+matchTyName :: TyName -> TyName -> Bool
+matchTyName (TyName s1) (TyName s2) = s1 == s2
 
 data TmName pos = TmName pos String
   deriving (Show, Eq, Ord)
 
-data OmegaVar pos = OmegaVar pos (TmName pos) (TmName pos)
+matchTmName :: TmName pos -> TmName pos -> Bool
+matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
+
+data OmegaConst pos = OmegaConst pos (TmName pos) (TmName pos)
   deriving (Show, Eq, Ord)
