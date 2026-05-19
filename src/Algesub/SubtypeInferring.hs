@@ -1,6 +1,6 @@
 {- HLINT ignore "Use newtype instead of data" -}
 
-module Algesub.Subtypechecking where
+module Algesub.SubtypeInferring where
 
 import Algesub.Grammar
 import Control.Lens (locally, makeLenses, to, view, (%=))
@@ -9,12 +9,6 @@ import Control.Monad.Except (ExceptT)
 import Control.Monad.Reader (ReaderT, asks)
 import Control.Monad.State (StateT, gets)
 import Data.Foldable (find)
-import Data.Map (Map)
-
--- | Subtypechecking constraint.
-data Constraint pos
-  = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
-    Constraint pos (Ty pos) (Ty pos)
 
 data StcInferCtx pos = StcInferCtx
   { _termScope :: [(TmName pos, Ty pos)],
@@ -93,7 +87,3 @@ check alpha a = do
   alpha' <- infer a
   --
   assertSubtype (posOfTm a) alpha' alpha
-
--- | Solve a collection of constraints, where a solution is a placement of coercions into the original term such that the term is checkable without subtyping.
-solveConstraints :: [Constraint pos] -> Map pos (Coercion pos)
-solveConstraints _cs = undefined

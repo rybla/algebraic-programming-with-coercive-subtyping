@@ -112,3 +112,8 @@ matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
 
 data OmegaConst pos = OmegaConst pos (TmName pos) (TmName pos)
   deriving (Show, Eq, Ord)
+
+-- | Subtypechecking constraint.
+data Constraint pos
+  = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
+    Constraint pos (Ty pos) (Ty pos)

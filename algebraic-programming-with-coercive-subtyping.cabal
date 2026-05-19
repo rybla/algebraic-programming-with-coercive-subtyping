@@ -26,7 +26,8 @@ source-repository head
 library
   exposed-modules:
       Algesub.Grammar
-      Algesub.Subtypechecking
+      Algesub.SubtypeInferring
+      Algesub.SubtypeSolving
       Algesub.Subtyping
       Algesub.Typechecking
       Algesub.Typing
