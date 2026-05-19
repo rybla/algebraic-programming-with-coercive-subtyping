@@ -28,11 +28,26 @@ data Tm pos
 
 data Coercion pos
   = -- | catamorphism; Alg X -> (D -> X)
-    CataCoercion pos
+    CataCoercion
+      pos
+      --- | X
+      (Ty pos)
+      -- | D
+      (TyName pos)
   | -- | roll functor fixpoint; F D -> D
-    RollCoercion pos
+    RollCoercion
+      pos
+      -- | F
+      (TyName pos)
+      -- | D
+      (TyName pos)
   | -- | unroll functor fixpoint; D -> F D
-    UnrollCoercion pos
+    UnrollCoercion
+      pos
+      -- | D
+      (TyName pos)
+      -- | F
+      (TyName pos)
 
 data TyName pos = TyName pos String
 
