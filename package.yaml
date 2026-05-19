@@ -32,6 +32,7 @@ dependencies:
 - pretty
 - list-t
 - chronolog
+- lens
 
 ghc-options:
 - -Wall
@@ -49,6 +50,9 @@ default-language: GHC2021
 default-extensions:
 - GADTs
 - BlockArguments
+- LambdaCase
+- TemplateHaskell
+- TemplateHaskellQuotes
 
 library:
   source-dirs: src

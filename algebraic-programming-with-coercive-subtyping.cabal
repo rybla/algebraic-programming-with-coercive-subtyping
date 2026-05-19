@@ -40,6 +40,9 @@ library
   default-extensions:
       GADTs
       BlockArguments
+      LambdaCase
+      TemplateHaskell
+      TemplateHaskellQuotes
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
   build-depends:
       array >=0.5.1.0
@@ -48,6 +51,7 @@ library
     , containers
     , directory
     , filepath
+    , lens
     , list-t
     , mtl
     , parallel
@@ -67,6 +71,9 @@ executable algebraic-programming-with-coercive-subtyping-exe
   default-extensions:
       GADTs
       BlockArguments
+      LambdaCase
+      TemplateHaskell
+      TemplateHaskellQuotes
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping
@@ -76,6 +83,7 @@ executable algebraic-programming-with-coercive-subtyping-exe
     , containers
     , directory
     , filepath
+    , lens
     , list-t
     , mtl
     , parallel
@@ -96,6 +104,9 @@ test-suite algebraic-programming-with-coercive-subtyping-test
   default-extensions:
       GADTs
       BlockArguments
+      LambdaCase
+      TemplateHaskell
+      TemplateHaskellQuotes
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping
@@ -105,6 +116,7 @@ test-suite algebraic-programming-with-coercive-subtyping-test
     , containers
     , directory
     , filepath
+    , lens
     , list-t
     , mtl
     , parallel
