@@ -1,0 +1,102 @@
+cabal-version: 2.2
+
+-- This file has been generated from package.yaml by hpack version 0.38.1.
+--
+-- see: https://github.com/sol/hpack
+
+name:           algebraic-programming-with-coercive-subtyping
+version:        0.1.0.0
+description:    Please see the README on GitHub at <https://github.com/githubuser/algebraic-programming-with-coercive-subtyping#readme>
+homepage:       https://github.com/githubuser/algebraic-programming-with-coercive-subtyping#readme
+bug-reports:    https://github.com/githubuser/algebraic-programming-with-coercive-subtyping/issues
+author:         Author name here
+maintainer:     example@example.com
+copyright:      2026 Author name here
+license:        BSD-3-Clause
+license-file:   LICENSE
+build-type:     Simple
+extra-source-files:
+    README.md
+    CHANGELOG.md
+
+source-repository head
+  type: git
+  location: https://github.com/githubuser/algebraic-programming-with-coercive-subtyping
+
+library
+  exposed-modules:
+      Algesub.Grammar
+      Algesub.Typing
+      Lib
+  other-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  autogen-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  hs-source-dirs:
+      src
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
+  build-depends:
+      array >=0.5.1.0
+    , base >=4.7 && <5
+    , chronolog
+    , containers
+    , directory
+    , filepath
+    , list-t
+    , mtl
+    , parallel
+    , pretty
+    , template-haskell
+    , text
+  default-language: Haskell2010
+
+executable algebraic-programming-with-coercive-subtyping-exe
+  main-is: Main.hs
+  other-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  autogen-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  hs-source-dirs:
+      app
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
+  build-depends:
+      algebraic-programming-with-coercive-subtyping
+    , array >=0.5.1.0
+    , base >=4.7 && <5
+    , chronolog
+    , containers
+    , directory
+    , filepath
+    , list-t
+    , mtl
+    , parallel
+    , pretty
+    , template-haskell
+    , text
+  default-language: Haskell2010
+
+test-suite algebraic-programming-with-coercive-subtyping-test
+  type: exitcode-stdio-1.0
+  main-is: Spec.hs
+  other-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  autogen-modules:
+      Paths_algebraic_programming_with_coercive_subtyping
+  hs-source-dirs:
+      test
+  ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
+  build-depends:
+      algebraic-programming-with-coercive-subtyping
+    , array >=0.5.1.0
+    , base >=4.7 && <5
+    , chronolog
+    , containers
+    , directory
+    , filepath
+    , list-t
+    , mtl
+    , parallel
+    , pretty
+    , template-haskell
+    , text
+  default-language: Haskell2010
