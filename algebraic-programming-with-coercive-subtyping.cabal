@@ -26,6 +26,9 @@ source-repository head
 library
   exposed-modules:
       Algesub.Grammar
+      Algesub.Subtypechecking
+      Algesub.Subtyping
+      Algesub.Typechecking
       Algesub.Typing
       Lib
   other-modules:
@@ -34,6 +37,9 @@ library
       Paths_algebraic_programming_with_coercive_subtyping
   hs-source-dirs:
       src
+  default-extensions:
+      GADTs
+      BlockArguments
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
   build-depends:
       array >=0.5.1.0
@@ -48,7 +54,7 @@ library
     , pretty
     , template-haskell
     , text
-  default-language: Haskell2010
+  default-language: GHC2021
 
 executable algebraic-programming-with-coercive-subtyping-exe
   main-is: Main.hs
@@ -58,6 +64,9 @@ executable algebraic-programming-with-coercive-subtyping-exe
       Paths_algebraic_programming_with_coercive_subtyping
   hs-source-dirs:
       app
+  default-extensions:
+      GADTs
+      BlockArguments
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping
@@ -73,7 +82,7 @@ executable algebraic-programming-with-coercive-subtyping-exe
     , pretty
     , template-haskell
     , text
-  default-language: Haskell2010
+  default-language: GHC2021
 
 test-suite algebraic-programming-with-coercive-subtyping-test
   type: exitcode-stdio-1.0
@@ -84,6 +93,9 @@ test-suite algebraic-programming-with-coercive-subtyping-test
       Paths_algebraic_programming_with_coercive_subtyping
   hs-source-dirs:
       test
+  default-extensions:
+      GADTs
+      BlockArguments
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping
@@ -99,4 +111,4 @@ test-suite algebraic-programming-with-coercive-subtyping-test
     , pretty
     , template-haskell
     , text
-  default-language: Haskell2010
+  default-language: GHC2021

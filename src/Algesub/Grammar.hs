@@ -1,35 +1,39 @@
 module Algesub.Grammar where
 
-data Ty
+data Ty pos
   = -- | functor application
-    FApp TyName Ty
+    FAppTy pos (TyName pos) (Ty pos)
   | -- | arrow
-    Arr Ty Ty
+    ArrTy pos (Ty pos) (Ty pos)
   | -- | algebra
-    Alg Ty
+    AlgTy pos (Ty pos)
   | -- | datatype (datatypes do NOT have type parameters)
-    Dat TyName
+    DatTy pos (TyName pos)
 
-data Tm
+data Tm pos
   = -- | variable
-    VarTm TmName
+    VarTm pos (TmName pos)
   | -- | lambda
-    LamTm TmName Tm
+    LamTm pos (TmName pos) (Tm pos)
   | -- | application
-    AppTm Tm Tm
+    AppTm pos (Tm pos) (Tm pos)
   | -- | algebra term
-    OmegaTm TmName TmName Tm
+    OmegaTm pos (TmName pos) (TmName pos) (Tm pos)
   | -- | let local term definition
-    LetTm TmName Ty Tm Tm
+    LetTm pos (TmName pos) (Ty pos) (Tm pos) (Tm pos)
   | -- | local type definition
-    LetTyTm TyName Ty Tm
-  | -- | catamorphism
-    CataTm Tm
-  | -- | roll functor fixpoint
-    RollTm Tm
-  | -- | unroll functor fixpoint
-    UnrollTm Tm
+    LetTypeTm pos (TyName pos) (Ty pos) (Tm pos)
+  | -- coercion on a term
+    CoercionTm pos (Coercion pos) (Tm pos)
 
-newtype TyName = TyName String
+data Coercion pos
+  = -- | catamorphism; Alg X -> (D -> X)
+    CataCoercion pos
+  | -- | roll functor fixpoint; F D -> D
+    RollCoercion pos
+  | -- | unroll functor fixpoint; D -> F D
+    UnrollCoercion pos
 
-newtype TmName = TmName String
+data TyName pos = TyName pos String
+
+data TmName pos = TmName pos String
