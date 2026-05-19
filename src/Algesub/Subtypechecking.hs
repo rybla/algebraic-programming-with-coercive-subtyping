@@ -3,7 +3,10 @@ module Algesub.Subtypechecking where
 import Algesub.Grammar
 import Data.Map (Map)
 
-data Constraint pos = Constraint pos (Ty pos) (Ty pos)
+-- | Subtypechecking constraint.
+data Constraint pos
+  = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
+    Constraint pos (Ty pos) (Ty pos)
 
 -- | Collect the constraints that enforce that type `a` is assignable to term `t`.
 collectConstraints :: Ty pos -> Tm pos -> [Constraint pos]
