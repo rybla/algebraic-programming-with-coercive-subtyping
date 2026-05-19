@@ -11,19 +11,19 @@ data Ty pos
     DatTy pos (TyName pos)
 
 data Tm pos
-  = -- | variable
+  = -- | variable; x
     VarTm pos (TmName pos)
-  | -- | lambda
-    LamTm pos (TmName pos) (Tm pos)
-  | -- | application
+  | -- | lambda; fun (x : A) -> b
+    LamTm pos (TmName pos) (Ty pos) (Tm pos)
+  | -- | application; (f) a
     AppTm pos (Tm pos) (Tm pos)
-  | -- | algebra term
+  | -- | algebra term; fix f(x) in b
     OmegaTm pos (TmName pos) (TmName pos) (Tm pos)
-  | -- | let local term definition
+  | -- | let local term definition; let x = a in b
     LetTm pos (TmName pos) (Ty pos) (Tm pos) (Tm pos)
-  | -- | local type definition
+  | -- | local type definition; let type A = B in a
     LetTypeTm pos (TyName pos) (Ty pos) (Tm pos)
-  | -- coercion on a term
+  | -- coercion on a term; (c) a
     CoercionTm pos (Coercion pos) (Tm pos)
 
 data Coercion pos
