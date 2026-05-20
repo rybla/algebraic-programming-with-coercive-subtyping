@@ -35,6 +35,7 @@ dependencies:
   - list-t
   - chronolog
   - lens
+  - list-t
 
 ghc-options:
   - -Wall

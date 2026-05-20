@@ -4,22 +4,57 @@ module Algesub.SubtypeSolving where
 
 import Algesub.Chronolog
 import Algesub.Grammar qualified as G
+import Chronolog.Common.Msg (Msg)
+import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar (pattern (:%))
 import Chronolog.Grammar qualified as Cg
+import Control.Lens (makeLenses, (.=))
+import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
+import Control.Monad.Reader (ReaderT, asks)
+import Control.Monad.State (StateT, gets)
+import Control.Monad.Trans (lift)
+import Control.Monad.Writer (WriterT, runWriterT, tell)
 import Data.Function ((&))
 import Data.List (stripPrefix)
 import Data.Map (Map)
+import ListT (ListT)
+import ListT qualified
 import Text.Read (readMaybe)
 
 data StcSolveCtx pos = StcSolveCtx
-  { _dataScope :: [(G.TyName, G.Data pos)]
+  { _dataScope :: [(G.TyName, G.Data pos)],
+    _engineConfig :: EngineConfig
   }
 
-data StcSolveEnv pos = StcSolveEnv {}
+data StcSolveEnv pos = StcSolveEnv
+  { _engineEnv :: EngineEnv
+  }
 
 data StcSolveErr pos
+  = CatastrophicCgStcSolveErr Msg
+  | CgStcSolveErr Cg.Error EngineEnv EngineTrace
 
-type StcSolveT pos m = m
+makeLenses ''StcSolveCtx
+makeLenses ''StcSolveEnv
+
+type StcSolveT pos m =
+  ReaderT
+    (StcSolveCtx pos)
+    ( StateT
+        (StcSolveEnv pos)
+        ( ExceptT
+            (StcSolveErr pos)
+            ( ListT
+                ( WriterT
+                    EngineTrace
+                    ( WriterT
+                        [Msg]
+                        m
+                    )
+                )
+            )
+        )
+    )
 
 -- [x] translate constraints to Chronolog
 -- [ ] include subtyping rules as Chronolog assumptions
@@ -159,5 +194,29 @@ rules = do
 -- | Solve a collection of constraints, where a solution is a placement of
 -- coercions into the original term such that the term is checkable without
 -- subtyping.
-solveConstraints :: [G.Constraint pos] -> StcSolveT pos m (Solution pos)
-solveConstraints _cs = undefined
+solve :: [G.Constraint pos] -> StcSolveT pos m (Solution pos)
+solve _cs = undefined
+
+-- solveInner
+
+solveInnerStep :: (Monad m) => StcSolveT pos m ()
+solveInnerStep = do
+  cfg <- asks _engineConfig
+  env <- gets _engineEnv
+  result :: (Either Msg (Either (Cg.Error, EngineEnv) [EngineEnv], EngineTrace), [Msg]) <-
+    Cg.runEnv cfg env
+      & runWriterT
+      & runExceptT
+      & runWriterT
+  case result of
+    (Left errMsg, msgs) -> do
+      lift $ lift $ lift $ lift $ lift $ tell msgs
+      throwError $ CatastrophicCgStcSolveErr errMsg
+    (Right (Left (err, env'), tr), msgs) -> do
+      lift $ lift $ lift $ lift $ lift $ tell msgs
+      throwError $ CgStcSolveErr err env' tr
+    (Right (Right envs, tr), msgs) -> do
+      lift $ lift $ lift $ lift $ tell tr
+      lift $ lift $ lift $ lift $ lift $ tell msgs
+      env' <- lift $ lift $ lift $ ListT.fromFoldable envs
+      engineEnv .= env'
