@@ -29,6 +29,8 @@ library
       Algesub.Grammar
       Algesub.SubtypeInferring
       Algesub.SubtypeSolving
+      Algesub.SubtypeSolving.Common
+      Algesub.SubtypeSolving.Impl
       Algesub.Subtyping
       Algesub.Typechecking
       Algesub.Typing
