@@ -27,10 +27,13 @@ type StcSolveT pos m = m
 
 type Solution pos = Map pos (G.Coercion pos)
 
---------------------------------------------------------------------------------
+class IsoExpr a where
+  toExpr :: a -> Expr
+  fromExpr :: Expr -> Either (String, Expr) a
 
-class IsoAtom a where
-  toAtom :: a -> Atom
+--------------------------------------------------------------------------------
+-- Constraints (Atom)
+--------------------------------------------------------------------------------
 
 pattern Subtype :: Expr -> Expr -> Expr -> Expr -> Atom
 pattern Subtype alpha beta pos cc = Cg.Atom "Subtype" [alpha, beta, pos, cc]
@@ -39,9 +42,9 @@ pattern Subtype alpha beta pos cc = Cg.Atom "Subtype" [alpha, beta, pos, cc]
 toAtomFromConstraint :: (IsoExpr pos) => G.Constraint pos -> Atom
 toAtomFromConstraint (G.SubtypeConstraint pos alpha beta) = Subtype (toExpr alpha) (toExpr beta) (toExpr pos) undefined
 
-class IsoExpr a where
-  toExpr :: a -> Expr
-  fromExpr :: Expr -> Either (String, Expr) a
+--------------------------------------------------------------------------------
+-- Types (Expr)
+--------------------------------------------------------------------------------
 
 pattern FAppTy :: Expr -> Expr -> Expr
 pattern FAppTy delta alpha = "FAppTy" :% [delta, alpha]
@@ -95,17 +98,9 @@ instance IsoExpr G.TyVar where
   fromExpr ("TyVar" :% [i]) = G.TyVar <$> fromExpr i
   fromExpr e = Left ("TyVar", e)
 
-instance IsoExpr String where
-  toExpr s = ("String:" ++ s) :% []
-
-  fromExpr (s :% []) | Just s' <- s & stripPrefix "String:" = Right s'
-  fromExpr e = Left ("String", e)
-
-instance IsoExpr Int where
-  toExpr i = show i :% []
-
-  fromExpr (i :% []) | Just i' <- i & readMaybe @Int = Right i'
-  fromExpr e = Left ("Int", e)
+--------------------------------------------------------------------------------
+-- Coercions (Expr)
+--------------------------------------------------------------------------------
 
 pattern CataCoercion :: Expr -> Expr -> Expr
 pattern CataCoercion x delta = "CataCoercion" :% [x, delta]
@@ -130,6 +125,26 @@ instance (IsoExpr pos) => IsoExpr (G.Coercion pos) where
   fromExpr (UnrollCoercion delta) = G.UnrollCoercion <$> fromExpr delta
   fromExpr (CovariantCoercion delta c) = G.CovariantCoercion <$> fromExpr delta <*> fromExpr c
   fromExpr e = Left ("Coercion", e)
+
+--------------------------------------------------------------------------------
+-- Literals (Expr)
+--------------------------------------------------------------------------------
+
+instance IsoExpr String where
+  toExpr s = ("String:" ++ s) :% []
+
+  fromExpr (s :% []) | Just s' <- s & stripPrefix "String:" = Right s'
+  fromExpr e = Left ("String", e)
+
+instance IsoExpr Int where
+  toExpr i = show i :% []
+
+  fromExpr (i :% []) | Just i' <- i & readMaybe @Int = Right i'
+  fromExpr e = Left ("Int", e)
+
+--------------------------------------------------------------------------------
+-- Chronolog Rules
+--------------------------------------------------------------------------------
 
 rules :: (Monad m) => StcSolveT pos m [Rule]
 rules = do
