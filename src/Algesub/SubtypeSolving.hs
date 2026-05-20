@@ -198,6 +198,12 @@ rules = do
 solve :: [G.Constraint pos] -> StcSolveT pos m (Solution pos)
 solve _cs = undefined
 
+solveOuter :: (Monad m) => StcSolveT pos m ()
+solveOuter = do
+  solveInner
+  -- TODO: process suspended goals
+  return ()
+
 -- | Repeat solveInnerStep until there are no more active goals.
 solveInner :: (Monad m) => StcSolveT pos m ()
 solveInner = do
