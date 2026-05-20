@@ -11,8 +11,7 @@ import Control.Monad.State (StateT, gets)
 import Data.Foldable (find)
 
 data StcInferCtx pos = StcInferCtx
-  { _termScope :: [(TmName pos, Ty pos)],
-    _dataScope :: [(TyName, Data pos)]
+  { _termScope :: [(TmName pos, Ty pos)]
   }
 
 data StcInferEnv pos = StcInferEnv
@@ -26,26 +25,40 @@ data StcInferErr pos
 makeLenses ''StcInferCtx
 makeLenses ''StcInferEnv
 
-type StcInferM pos m = ReaderT (StcInferCtx pos) (StateT (StcInferEnv pos) (ExceptT (StcInferErr pos) m))
+type StcInferT pos m =
+  ReaderT
+    (StcInferCtx pos)
+    ( StateT
+        (StcInferEnv pos)
+        ( ExceptT
+            (StcInferErr pos)
+            m
+        )
+    )
 
-freshVarTy :: (Monad m) => StcInferM pos m (Ty pos)
+freshVarTy :: (Monad m) => StcInferT pos m (Ty pos)
 freshVarTy = do
   i <- gets (view tyVarCount)
   tyVarCount %= (1 +)
   return $ VarTy (TyVar i)
 
-assertSubtype :: (Monad m) => pos -> Ty pos -> Ty pos -> StcInferM pos m ()
+assertSubtype :: (Monad m) => pos -> Ty pos -> Ty pos -> StcInferT pos m ()
 assertSubtype p alpha beta = do
   constraints %= (Constraint p alpha beta :)
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
-inferVar :: (Monad m) => TmName pos -> StcInferM pos m (Ty pos)
+inferVar :: (Monad m) => TmName pos -> StcInferT pos m (Ty pos)
 inferVar x =
   asks (view (termScope . to (find (matchTmName x . fst)))) >>= \case
     Nothing -> throwError $ MalscopedVarStcInferErr x
     Just (_, alpha) -> return alpha
 
-infer :: (Monad m) => Tm pos -> StcInferM pos m (Ty pos)
+-- | Infer the type of a term and the subtyping constraints required for the
+-- term to be well-typed.
+--
+-- Assumes that all types have already been kind-checked (e.g. all datatype
+-- references are well-scoped).
+infer :: (Monad m) => Tm pos -> StcInferT pos m (Ty pos)
 infer (VarTm _ x) = inferVar x
 infer (LamTm _ x alpha b) = do
   beta <-
@@ -82,8 +95,7 @@ infer (CoercionTm c a) = do
   check alpha a
   return beta
 
-check :: (Monad m) => Ty pos -> Tm pos -> StcInferM pos m ()
+check :: (Monad m) => Ty pos -> Tm pos -> StcInferT pos m ()
 check alpha a = do
   alpha' <- infer a
-  --
   assertSubtype (posOfTm a) alpha' alpha

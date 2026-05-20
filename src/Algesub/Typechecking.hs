@@ -30,10 +30,10 @@ data TcErr pos
       (Tm pos)
   | MalscopedVarTcErr (TmName pos)
 
-type TcM pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
+type TcT pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
 
 -- | Unifies two types, or throws if they fail to unify. Ignores positions.
-unifyTy :: (Monad m) => Tm pos -> Ty pos -> Ty pos -> TcM pos m ()
+unifyTy :: (Monad m) => Tm pos -> Ty pos -> Ty pos -> TcT pos m ()
 unifyTy a t@(FAppTy delta alpha) t'@(FAppTy delta' alpha') = do
   unless (matchTyName delta delta') $ throwError $ MaltypedTcErr t t' a
   unifyTy a alpha alpha'
@@ -43,13 +43,13 @@ unifyTy a (ArrTy alpha beta) (ArrTy alpha' beta') = do
 unifyTy a alpha alpha' = throwError $ MaltypedTcErr alpha alpha' a
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
-inferVar :: (Monad m) => TmName pos -> TcM pos m (Ty pos)
+inferVar :: (Monad m) => TmName pos -> TcT pos m (Ty pos)
 inferVar x =
   asks (view (termScope . to (find (matchTmName x . fst)))) >>= \case
     Nothing -> throwError $ MalscopedVarTcErr x
     Just (_, alpha) -> return alpha
 
-infer :: (Monad m) => Tm pos -> TcM pos m (Ty pos)
+infer :: (Monad m) => Tm pos -> TcT pos m (Ty pos)
 infer (VarTm _ x) = inferVar x
 infer (LamTm _ x alpha b) = do
   beta <-
@@ -82,5 +82,5 @@ infer (CoercionTm c a) = do
   check alpha a
   return beta
 
-check :: (Monad m) => Ty pos -> Tm pos -> TcM pos m ()
+check :: (Monad m) => Ty pos -> Tm pos -> TcT pos m ()
 check alpha a = unifyTy a alpha =<< infer a
