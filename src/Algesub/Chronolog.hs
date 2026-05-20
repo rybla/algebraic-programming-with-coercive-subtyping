@@ -63,6 +63,14 @@ mkAtom = Cg.Atom
 mkHyp :: Atom -> Hyp
 mkHyp a = Cg.GoalHyp $ Cg.mkHypGoal a
 
+mkRequiredGoal :: Atom -> Int -> Goal
+mkRequiredGoal atom goalIndex =
+  Cg.Goal
+    { atom,
+      goalOpts = Cg.defaultGoalOpts {Cg.requiredGoalOpt = True},
+      goalIndex = Just goalIndex
+    }
+
 type SolverT m = Cg.T A C V m
 
 runSolverT ::

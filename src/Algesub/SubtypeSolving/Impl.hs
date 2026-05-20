@@ -4,9 +4,10 @@ module Algesub.SubtypeSolving.Impl where
 
 import Algesub.Chronolog
 import Algesub.Grammar qualified as G
+import Algesub.Utility (unlessM)
 import Chronolog.Common.Msg (Msg)
 import Chronolog.Engine qualified as Cg
-import Control.Lens (makeLenses, (.=))
+import Control.Lens (makeLenses, to, view, (.=))
 import Control.Monad (unless)
 import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
 import Control.Monad.Reader (ReaderT, asks)
@@ -17,7 +18,7 @@ import Data.Function ((&))
 import ListT (ListT)
 import ListT qualified
 
-data StcSolveImplCtx pos = StcSolveCtx
+data StcSolveImplCtx pos = StcSolveImplCtx
   { _dataScope :: [(G.TyName, G.Data pos)],
     _engineConfig :: EngineConfig
   }
@@ -60,7 +61,7 @@ solveOuter :: (Monad m) => StcSolveImplT pos m ()
 solveOuter = do
   solveInner
   -- TODO: process suspended goals
-  return ()
+  unlessM (gets (view (engineEnv . to Cg.activeGoals . to null))) solveOuter
 
 -- | Repeat solveInnerStep until there are no more active goals.
 solveInner :: (Monad m) => StcSolveImplT pos m ()

@@ -59,6 +59,10 @@ default-extensions:
   - OverloadedStrings
   - PatternSynonyms
   - OverloadedRecordDot
+  - DuplicateRecordFields
+  - DisambiguateRecordFields
+  - NamedFieldPuns
+  - MultiWayIf
 
 library:
   source-dirs: src
