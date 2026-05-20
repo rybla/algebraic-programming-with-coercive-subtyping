@@ -111,9 +111,14 @@ solve cs = do
         [env] -> return env
         _ -> throwError $ AmbiguousStcSolveErr envs
 
+  -- TODO: use env._engineEnv.sigma to compute the coercions that go at specific points in the program.
+
   -- TODO: convert env into a Solution
 
   return undefined
+
+fromSubst :: Subst -> _
+fromSubst sigma = _
 
 --------------------------------------------------------------------------------
 -- Chronolog Rules
