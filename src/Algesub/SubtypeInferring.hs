@@ -44,7 +44,7 @@ freshVarTy = do
 
 assertSubtype :: (Monad m) => pos -> Ty pos -> Ty pos -> StcInferT pos m ()
 assertSubtype p alpha beta = do
-  constraints %= (Constraint p alpha beta :)
+  constraints %= (SubtypeConstraint p alpha beta :)
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
 inferVar :: (Monad m) => TmName pos -> StcInferT pos m (Ty pos)
@@ -79,8 +79,8 @@ infer (OmegaTm p delta xi f x b) = do
   beta <-
     locally
       termScope
-      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p f x))),
-          (f, ArrTy (OmegaConstTy (OmegaConst p f x)) xi)
+      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p))),
+          (f, ArrTy (OmegaConstTy (OmegaConst p)) xi)
         ]
           ++
       )
@@ -90,7 +90,7 @@ infer (LetTm _ x alpha a b) = do
   check alpha a
   locally termScope ((x, alpha) :) $
     infer b
-infer (CoercionTm c a) = do
+infer (CoercionTm _ c a) = do
   let (alpha, beta) = fromCoercionToArrow c
   check alpha a
   return beta

@@ -25,6 +25,7 @@ source-repository head
 
 library
   exposed-modules:
+      Algesub.Chronolog
       Algesub.Grammar
       Algesub.SubtypeInferring
       Algesub.SubtypeSolving
@@ -44,6 +45,9 @@ library
       LambdaCase
       TemplateHaskell
       TemplateHaskellQuotes
+      OverloadedStrings
+      PatternSynonyms
+      OverloadedRecordDot
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints
   build-depends:
       array >=0.5.1.0
@@ -75,6 +79,9 @@ executable algebraic-programming-with-coercive-subtyping-exe
       LambdaCase
       TemplateHaskell
       TemplateHaskellQuotes
+      OverloadedStrings
+      PatternSynonyms
+      OverloadedRecordDot
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping
@@ -108,6 +115,9 @@ test-suite algebraic-programming-with-coercive-subtyping-test
       LambdaCase
       TemplateHaskell
       TemplateHaskellQuotes
+      OverloadedStrings
+      PatternSynonyms
+      OverloadedRecordDot
   ghc-options: -Wall -Wcompat -Widentities -Wincomplete-record-updates -Wincomplete-uni-patterns -Wno-missing-export-lists -Wmissing-home-modules -Wpartial-fields -Wredundant-constraints -threaded -rtsopts -with-rtsopts=-N
   build-depends:
       algebraic-programming-with-coercive-subtyping

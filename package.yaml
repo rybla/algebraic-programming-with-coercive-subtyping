@@ -1,14 +1,14 @@
-name:                algebraic-programming-with-coercive-subtyping
-version:             0.1.0.0
-github:              "githubuser/algebraic-programming-with-coercive-subtyping"
-license:             BSD-3-Clause
-author:              "Author name here"
-maintainer:          "example@example.com"
-copyright:           "2026 Author name here"
+name: algebraic-programming-with-coercive-subtyping
+version: 0.1.0.0
+github: "githubuser/algebraic-programming-with-coercive-subtyping"
+license: BSD-3-Clause
+author: "Author name here"
+maintainer: "example@example.com"
+copyright: "2026 Author name here"
 
 extra-source-files:
-- README.md
-- CHANGELOG.md
+  - README.md
+  - CHANGELOG.md
 
 # Metadata used when publishing your package
 # synopsis:            Short description of your package
@@ -17,64 +17,69 @@ extra-source-files:
 # To avoid duplicated efforts in documentation and dealing with the
 # complications of embedding Haddock markup inside cabal files, it is
 # common to point users to the README.md file.
-description:         Please see the README on GitHub at <https://github.com/githubuser/algebraic-programming-with-coercive-subtyping#readme>
+description:
+  Please see the README on GitHub at
+  <https://github.com/githubuser/algebraic-programming-with-coercive-subtyping#readme>
 
 dependencies:
-- base >= 4.7 && < 5
-- array >= 0.5.1.0
-- mtl
-- text
-- containers
-- filepath
-- directory
-- parallel
-- template-haskell
-- pretty
-- list-t
-- chronolog
-- lens
+  - base >= 4.7 && < 5
+  - array >= 0.5.1.0
+  - mtl
+  - text
+  - containers
+  - filepath
+  - directory
+  - parallel
+  - template-haskell
+  - pretty
+  - list-t
+  - chronolog
+  - lens
 
 ghc-options:
-- -Wall
-- -Wcompat
-- -Widentities
-- -Wincomplete-record-updates
-- -Wincomplete-uni-patterns
-- -Wno-missing-export-lists
-- -Wmissing-home-modules
-- -Wpartial-fields
-- -Wredundant-constraints
+  - -Wall
+  - -Wcompat
+  - -Widentities
+  - -Wincomplete-record-updates
+  - -Wincomplete-uni-patterns
+  - -Wno-missing-export-lists
+  - -Wmissing-home-modules
+  - -Wpartial-fields
+  - -Wredundant-constraints
 
 default-language: GHC2021
 
 default-extensions:
-- GADTs
-- BlockArguments
-- LambdaCase
-- TemplateHaskell
-- TemplateHaskellQuotes
+  - GADTs
+  - BlockArguments
+  - LambdaCase
+  - TemplateHaskell
+  - TemplateHaskellQuotes
+  - OverloadedStrings
+  - PatternSynonyms
+  - OverloadedRecordDot
 
 library:
   source-dirs: src
 
 executables:
   algebraic-programming-with-coercive-subtyping-exe:
-    main:                Main.hs
-    source-dirs:         app
+    main: Main.hs
+    source-dirs: app
     ghc-options:
-    - -threaded
-    - -rtsopts
-    - -with-rtsopts=-N
+      - -threaded
+      - -rtsopts
+      - -with-rtsopts=-N
     dependencies:
-    - algebraic-programming-with-coercive-subtyping
+      - algebraic-programming-with-coercive-subtyping
 
 tests:
   algebraic-programming-with-coercive-subtyping-test:
-    main:                Spec.hs
-    source-dirs:         test
+    main: Spec.hs
+    source-dirs: test
     ghc-options:
-    - -threaded
-    - -rtsopts
-    - -with-rtsopts=-N
+      - -threaded
+      - -rtsopts
+      - -with-rtsopts=-N
     dependencies:
-    - algebraic-programming-with-coercive-subtyping
+      - algebraic-programming-with-coercive-subtyping

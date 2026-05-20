@@ -36,7 +36,7 @@ data Tm pos
   | -- | term definition; let x = a in b
     LetTm pos (TmName pos) (Ty pos) (Tm pos) (Tm pos)
   | -- coercion on a term; (c) a
-    CoercionTm (Coercion pos) (Tm pos)
+    CoercionTm pos (Coercion pos) (Tm pos)
   deriving (Show, Eq)
 
 posOfTm :: Tm pos -> pos
@@ -45,7 +45,7 @@ posOfTm (LamTm p _ _ _) = p
 posOfTm (AppTm p _ _) = p
 posOfTm (OmegaTm p _ _ _ _ _) = p
 posOfTm (LetTm p _ _ _ _) = p
-posOfTm (CoercionTm c _) = posOfCoercion c
+posOfTm (CoercionTm p _ _) = p
 
 data DataDef pos = DataDef TyName (Data pos) (Tm pos)
   deriving (Show, Eq)
@@ -59,42 +59,32 @@ data DataVariant pos = DataVariant (TmName pos) [Ty pos]
 data Coercion pos
   = -- | catamorphism; (D => X) <: (D -> X)
     CataCoercion
-      pos
       --- | X
       (Ty pos)
       -- | D
       TyName
   | -- | roll functor fixpoint; F D <: D
     RollCoercion
-      pos
       -- | F, D
       TyName
   | -- | unroll functor fixpoint; D <: F D
     UnrollCoercion
-      pos
       -- | F, D
       TyName
   | -- | map a coercion over a functor; c:(A <: B) -> (F A <: F B)
     CovariantCoercion
-      pos
       -- | F
       TyName
       -- c
       (Coercion pos)
   deriving (Show, Eq)
 
-posOfCoercion :: Coercion pos -> pos
-posOfCoercion (CataCoercion p _ _) = p
-posOfCoercion (RollCoercion p _) = p
-posOfCoercion (UnrollCoercion p _) = p
-posOfCoercion (CovariantCoercion p _ _) = p
-
 -- | From a coercion to its domain and codomain.
 fromCoercionToArrow :: Coercion pos -> (Ty pos, Ty pos)
-fromCoercionToArrow (CataCoercion _ xi delta) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
-fromCoercionToArrow (RollCoercion _ delta) = (FAppTy delta (DatTy delta), DatTy delta)
-fromCoercionToArrow (UnrollCoercion _ delta) = (DatTy delta, FAppTy delta (DatTy delta))
-fromCoercionToArrow (CovariantCoercion _ delta c) =
+fromCoercionToArrow (CataCoercion xi delta) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
+fromCoercionToArrow (RollCoercion delta) = (FAppTy delta (DatTy delta), DatTy delta)
+fromCoercionToArrow (UnrollCoercion delta) = (DatTy delta, FAppTy delta (DatTy delta))
+fromCoercionToArrow (CovariantCoercion delta c) =
   let (alpha, beta) = fromCoercionToArrow c
    in (FAppTy delta alpha, FAppTy delta beta)
 
@@ -110,10 +100,10 @@ data TmName pos = TmName pos String
 matchTmName :: TmName pos -> TmName pos -> Bool
 matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
 
-data OmegaConst pos = OmegaConst pos (TmName pos) (TmName pos)
+data OmegaConst pos = OmegaConst pos
   deriving (Show, Eq, Ord)
 
 -- | Subtypechecking constraint.
 data Constraint pos
   = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
-    Constraint pos (Ty pos) (Ty pos)
+    SubtypeConstraint pos (Ty pos) (Ty pos)

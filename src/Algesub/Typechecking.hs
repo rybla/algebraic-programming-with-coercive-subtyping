@@ -23,7 +23,7 @@ data TcErr pos
       (Ty pos)
       -- | Maltyped term
       (Tm pos)
-  | MaltypedNonarrowTcErr
+  | MaltypedNonArrowTcErr
       -- | Actual type
       (Ty pos)
       -- | Maltyped term
@@ -61,13 +61,13 @@ infer (AppTm _ f a) =
     ArrTy alpha beta -> do
       check alpha a
       return beta
-    alpha -> throwError $ MaltypedNonarrowTcErr alpha f
+    alpha -> throwError $ MaltypedNonArrowTcErr alpha f
 infer (OmegaTm p delta xi f x b) = do
   beta <-
     locally
       termScope
-      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p f x))),
-          (f, ArrTy (OmegaConstTy (OmegaConst p f x)) xi)
+      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p))),
+          (f, ArrTy (OmegaConstTy (OmegaConst p)) xi)
         ]
           ++
       )
@@ -77,7 +77,7 @@ infer (LetTm _ x alpha a b) = do
   check alpha a
   locally termScope ((x, alpha) :) $
     infer b
-infer (CoercionTm c a) = do
+infer (CoercionTm _ c a) = do
   let (alpha, beta) = fromCoercionToArrow c
   check alpha a
   return beta
