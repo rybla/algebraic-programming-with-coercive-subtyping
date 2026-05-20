@@ -9,6 +9,7 @@ import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar (pattern (:%))
 import Chronolog.Grammar qualified as Cg
 import Control.Lens (makeLenses, (.=))
+import Control.Monad (unless)
 import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
 import Control.Monad.Reader (ReaderT, asks)
 import Control.Monad.State (StateT, gets)
@@ -197,7 +198,12 @@ rules = do
 solve :: [G.Constraint pos] -> StcSolveT pos m (Solution pos)
 solve _cs = undefined
 
--- solveInner
+-- | Repeat solveInnerStep until there are no more active goals.
+solveInner :: (Monad m) => StcSolveT pos m ()
+solveInner = do
+  solveInnerStep
+  env <- gets _engineEnv
+  unless (null env.activeGoals) solveInner
 
 solveInnerStep :: (Monad m) => StcSolveT pos m ()
 solveInnerStep = do
