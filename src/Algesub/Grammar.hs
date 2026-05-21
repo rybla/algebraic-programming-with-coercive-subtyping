@@ -61,6 +61,8 @@ instance Pretty TyVar where
 data Tm pos
   = -- | variable; x
     VarTm pos (TmName pos)
+  | -- | constructor; c(...)
+    ConTm pos TyName [Tm pos]
   | -- | lambda; fun (x : A) -> b
     LamTm pos (TmName pos) Ty (Tm pos)
   | -- | application; (f) a

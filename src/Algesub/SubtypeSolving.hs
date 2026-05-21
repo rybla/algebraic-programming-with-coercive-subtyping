@@ -30,7 +30,7 @@ data StcSolveCtx pos = StcSolveCtx
     _initialGas :: Cg.Gas
   }
 
-data StcSolveEnv pos = StcSolveImplEnv {}
+data StcSolveEnv pos = StcSolveEnv {}
 
 data StcSolveErr pos
   = FailureStcSolveErr [Impl.StcSolveImplErr pos]
