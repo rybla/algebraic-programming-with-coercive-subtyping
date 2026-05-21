@@ -123,15 +123,7 @@ solve cs = do
             strategy = Cg.DepthFirstStrategy Cg.defaultDepthFirstStrategyOpts,
             useIndexing = False
           }
-  result ::
-    ( ( [ Either
-            (Impl.StcSolveImplErr pos)
-            (Impl.StcSolveImplEnv pos)
-        ],
-        AsCg.EngineTrace
-      ),
-      [Msg]
-    ) <-
+  result <-
     Impl.solveOuter
       & flip
         runReaderT
