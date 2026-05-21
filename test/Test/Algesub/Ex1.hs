@@ -23,12 +23,14 @@ f1 = "f1" :: TmName
 
 x1 = "x1" :: TmName
 
+nat = "Nat" :: TyName
+
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Int
 initialStcInferCtx =
   SubtypeInferring.StcInferCtx
     { _termScope =
-        [ (f1, arr (dat "Nat") (dat "Nat")),
-          (x1, dat "Nat")
+        [ (f1, arr (dat nat) (dat nat)),
+          (x1, dat nat)
         ]
     }
 
@@ -43,7 +45,7 @@ initialStcSolveCtx :: SubtypeSolving.StcSolveCtx Int
 initialStcSolveCtx =
   SubtypeSolving.StcSolveCtx
     { _dataScope =
-        [ ( "Nat",
+        [ ( nat,
             Data
               (TyVar 0)
               [ DataVariant "zero" [],
@@ -97,13 +99,13 @@ spec =
   testGroup "Ex1" $
     [ testGroup "infer" $
         [ testCase_infer
-            (lam "x" (dat "Nat") (var "x"))
-            (arr (dat "Nat") (dat "Nat"))
+            (lam "x" (dat nat) (var "x"))
+            (arr (dat nat) (dat nat))
         ],
       testGroup "solve" $
         [ testCase "ex1" do
-            let pre_a = coercion (unroll "Nat" (idData "Nat")) (var x1)
-            env <- check (dat "Nat") pre_a
+            let pre_a = coercion (unroll nat (idData nat)) (var x1)
+            env <- check (dat nat) pre_a
 
             putStrLn . render $ "constraints =" <+> foldMap (("\n    • " <>) . pPrint) env._constraints
 
@@ -163,14 +165,14 @@ coercion cc a = CoercionTm () cc a
 
 -- Coercion
 
-cata delta xi  = CataCoercion delta xi 
+cata delta xi = CataCoercion delta xi
 
-roll delta cc = RollCoercion delta cc 
+roll delta cc = RollCoercion delta cc
 
-unroll delta cc = UnrollCoercion delta cc 
+unroll delta cc = UnrollCoercion delta cc
 
 cov delta cc = CovariantCoercion delta cc
 
-idData delta = IdDataCoercion delta 
+idData delta = IdDataCoercion delta
 
 idOmega rho = IdOmegaCoercion rho
