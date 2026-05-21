@@ -43,6 +43,7 @@ library
   hs-source-dirs:
       src
   default-extensions:
+      FunctionalDependencies
       GADTs
       BlockArguments
       LambdaCase
@@ -81,6 +82,7 @@ executable algebraic-programming-with-coercive-subtyping-exe
   hs-source-dirs:
       app
   default-extensions:
+      FunctionalDependencies
       GADTs
       BlockArguments
       LambdaCase
@@ -121,6 +123,7 @@ test-suite algebraic-programming-with-coercive-subtyping-test
   hs-source-dirs:
       test
   default-extensions:
+      FunctionalDependencies
       GADTs
       BlockArguments
       LambdaCase

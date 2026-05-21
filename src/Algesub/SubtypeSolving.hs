@@ -2,10 +2,12 @@
 
 module Algesub.SubtypeSolving where
 
-import Algesub.Chronolog
+import Algesub.Chronolog qualified as AsCg
+import Algesub.Grammar (GetPos (getPos))
 import Algesub.Grammar qualified as G
 import Algesub.SubtypeSolving.Common
 import Algesub.SubtypeSolving.Impl qualified as Impl
+import Algesub.Utility (ToInt)
 import Chronolog.Common.Msg (Msg)
 import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar qualified as Cg
@@ -15,7 +17,9 @@ import Control.Monad.Reader (ReaderT (runReaderT), ask)
 import Control.Monad.State (StateT, execStateT, get)
 import Control.Monad.Writer (WriterT (runWriterT), tell)
 import Data.Either (partitionEithers)
+import Data.Foldable (foldlM)
 import Data.Function ((&))
+import Data.Map qualified as Map
 import ListT qualified
 
 -- [x] translate constraints to Chronolog
@@ -36,6 +40,8 @@ data StcSolveEnv pos = StcSolveImplEnv {}
 data StcSolveErr pos
   = FailureStcSolveErr [Impl.StcSolveImplErr pos]
   | AmbiguousStcSolveErr [Impl.StcSolveImplEnv pos]
+  | DecodingCoercionStcSolveErr String AsCg.Expr
+  | UnsolvedCoercionStcSolveErr (G.Constraint pos)
 
 makeLenses ''StcSolveCtx
 makeLenses ''StcSolveEnv
@@ -61,7 +67,7 @@ type StcSolveT pos m =
 -- | Solve a collection of constraints, where a solution is a placement of
 -- coercions into the original term such that the term is checkable without
 -- subtyping.
-solve :: (Monad m, IsoExpr pos) => [G.Constraint pos] -> StcSolveT pos m (Solution pos)
+solve :: (Monad m, IsoExpr pos, Show pos, ToInt pos) => [G.Constraint pos] -> StcSolveT pos m (Solution pos)
 solve cs = do
   ctx0 <- ask
   env0 <- get
@@ -71,7 +77,7 @@ solve cs = do
             (Impl.StcSolveImplErr pos)
             (Impl.StcSolveImplEnv pos)
         ],
-        EngineTrace
+        AsCg.EngineTrace
       ),
       [Msg]
     ) <-
@@ -87,7 +93,7 @@ solve cs = do
                     goals =
                       cs
                         & zip [0 ..]
-                        & fmap \(i, c) -> mkRequiredGoal (toAtomFromConstraint c) i,
+                        & fmap \(i, c) -> AsCg.mkRequiredGoal (toAtomFromConstraint c) i,
                     shouldSuspend = undefined,
                     exprAliases = undefined,
                     strategy = undefined,
@@ -117,19 +123,32 @@ solve cs = do
 
   return undefined
 
-fromSubst :: Subst -> _
-fromSubst sigma = _
+decodeCgSubst ::
+  (Ord pos, IsoExpr pos, Monad m, ToInt pos, Show pos) =>
+  AsCg.Subst ->
+  [G.Constraint pos] ->
+  StcSolveT pos m (Solution pos)
+decodeCgSubst (Cg.Subst sigma) =
+  flip foldlM Map.empty \sol c ->
+    let x = fromConstraintToVar c
+        p = getPos c
+     in case sigma & Map.lookup x of
+          Nothing ->
+            throwError $ UnsolvedCoercionStcSolveErr c
+          Just e -> do
+            cc <- fromExpr e & either (throwError . uncurry DecodingCoercionStcSolveErr) return
+            return $ sol & Map.insert p cc
 
 --------------------------------------------------------------------------------
 -- Chronolog Rules
 --------------------------------------------------------------------------------
 
-mkRules :: (Monad m) => StcSolveT pos m [Rule]
+mkRules :: (Monad m) => StcSolveT pos m [AsCg.Rule]
 mkRules = do
   return
-    [ mkRule
+    [ AsCg.mkRule
         ("Roll" & Cg.RuleName)
-        [Subtype "X" (DatTy "D") "pos" "cc" & mkHyp]
-        (Subtype (RollCoercion "cc") "pos" (FAppTy "D" "X") "D")
+        [Subtype "X" (DatTy "D") "cc" & AsCg.mkHyp]
+        (Subtype (RollCoercion "cc") (FAppTy "D" "X") "D")
         id
     ]

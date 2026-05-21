@@ -2,6 +2,9 @@
 
 module Algesub.Grammar where
 
+class GetPos a pos | a -> pos where
+  getPos :: a -> pos
+
 data Ty pos
   = -- | functor application; F A
     FAppTy TyName (Ty pos)
@@ -39,13 +42,13 @@ data Tm pos
     CoercionTm pos (Coercion pos) (Tm pos)
   deriving (Show, Eq)
 
-posOfTm :: Tm pos -> pos
-posOfTm (VarTm p _) = p
-posOfTm (LamTm p _ _ _) = p
-posOfTm (AppTm p _ _) = p
-posOfTm (OmegaTm p _ _ _ _ _) = p
-posOfTm (LetTm p _ _ _ _) = p
-posOfTm (CoercionTm p _ _) = p
+instance GetPos (Tm pos) pos where
+  getPos (VarTm p _) = p
+  getPos (LamTm p _ _ _) = p
+  getPos (AppTm p _ _) = p
+  getPos (OmegaTm p _ _ _ _ _) = p
+  getPos (LetTm p _ _ _ _) = p
+  getPos (CoercionTm p _ _) = p
 
 data DataDef pos = DataDef TyName (Data pos) (Tm pos)
   deriving (Show, Eq)
@@ -107,3 +110,6 @@ data OmegaConst pos = OmegaConst pos
 data Constraint pos
   = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
     SubtypeConstraint pos (Ty pos) (Ty pos)
+
+instance GetPos (Constraint pos) pos where
+  getPos (SubtypeConstraint pos _ _) = pos

@@ -73,7 +73,7 @@ infer (AppTm pApp f a) = do
   -- function
   assertSubtype pApp phi (ArrTy alpha beta)
   -- argument
-  assertSubtype (posOfTm a) alpha' alpha
+  assertSubtype (getPos a) alpha' alpha
   return $ ArrTy alpha beta
 infer (OmegaTm p delta xi f x b) = do
   beta <-
@@ -98,4 +98,4 @@ infer (CoercionTm _ c a) = do
 check :: (Monad m) => Ty pos -> Tm pos -> StcInferT pos m ()
 check alpha a = do
   alpha' <- infer a
-  assertSubtype (posOfTm a) alpha' alpha
+  assertSubtype (getPos a) alpha' alpha

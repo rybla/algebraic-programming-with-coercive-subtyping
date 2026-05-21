@@ -51,6 +51,7 @@ ghc-options:
 default-language: GHC2021
 
 default-extensions:
+  - FunctionalDependencies
   - GADTs
   - BlockArguments
   - LambdaCase
