@@ -42,7 +42,7 @@ data StcSolveErr pos
   = ImplErrStcSolveErr [Impl.StcSolveImplErr pos]
   | AmbiguousStcSolveErr [(Impl.StcSolveImplEnv pos, Solution pos)]
   | DecodingCoercionStcSolveErr String AsCg.Expr
-  | UnsolvedCoercionStcSolveErr AsCg.Subst (G.IxConstraint pos)
+  | UnsolvedCoercionStcSolveErr AsCg.Subst AsCg.Var (G.IxConstraint pos)
   deriving (Show, Eq, Ord)
 
 instance (Pretty pos) => Pretty (StcSolveErr pos) where
@@ -64,10 +64,11 @@ instance (Pretty pos) => Pretty (StcSolveErr pos) where
   pPrint (DecodingCoercionStcSolveErr sort e) =
     hang "Decoding coercion error:" 4 $
       "When attempting to decode an expression at sort" <+> quotes (text sort) <+> ", encountered the expression" <+> pPrint e
-  pPrint (UnsolvedCoercionStcSolveErr sigma (i, c)) =
+  pPrint (UnsolvedCoercionStcSolveErr sigma x (i, c)) =
     hang "Unsolved coercion: " 4 $
       bullets
         [ "sigma:" <+> pPrint sigma,
+          "x:" <+> pPrint x,
           ("constraint #" <> pPrint i <> ":") <+> pPrint c
         ]
 
@@ -176,7 +177,7 @@ decodeCgSubst (Cg.Subst sigma) =
         p = getPos c
      in case sigma & Map.lookup x of
           Nothing ->
-            throwError $ UnsolvedCoercionStcSolveErr (Cg.Subst sigma) ic
+            throwError $ UnsolvedCoercionStcSolveErr (Cg.Subst sigma) x ic
           Just e -> do
             cc <- fromExpr e & either (throwError . uncurry DecodingCoercionStcSolveErr) return
             return $ sol & Map.insert p cc

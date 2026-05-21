@@ -30,7 +30,7 @@ toAtomFromConstraint c@(_, G.SubtypeConstraint _ alpha beta) =
 -- | There is a pure mapping from constraints to variables, which uses a
 -- constraint's position to uniquely specify the variable.
 fromIxConstraintToVar :: (Show pos) => G.IxConstraint pos -> Var
-fromIxConstraintToVar (i, G.SubtypeConstraint pos _ _) = Cg.Var (V (show pos)) (Just i)
+fromIxConstraintToVar (i, G.SubtypeConstraint pos _ _) = Cg.Var (V ("Constraint@" <> show pos)) (Just i)
 
 --------------------------------------------------------------------------------
 -- Types (Expr)
