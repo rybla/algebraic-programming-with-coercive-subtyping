@@ -27,7 +27,6 @@ library
   exposed-modules:
       Algesub.Chronolog
       Algesub.Grammar
-      Algesub.Pretty
       Algesub.SubtypeInferring
       Algesub.SubtypeSolving
       Algesub.SubtypeSolving.Common

@@ -20,6 +20,9 @@ import Data.Foldable (foldlM)
 import Data.Function ((&))
 import Data.Map qualified as Map
 import ListT qualified
+import Text.PrettyPrint (hang, quotes, text, vcat, (<+>))
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
+import Utility (bullets)
 
 --------------------------------------------------------------------------------
 -- Types
@@ -33,11 +36,28 @@ data StcSolveCtx pos = StcSolveCtx
 data StcSolveEnv pos = StcSolveEnv {}
 
 data StcSolveErr pos
-  = FailureStcSolveErr [Impl.StcSolveImplErr pos]
+  = ImplErrStcSolveErr [Impl.StcSolveImplErr pos]
   | AmbiguousStcSolveErr [Impl.StcSolveImplEnv pos]
   | DecodingCoercionStcSolveErr String AsCg.Expr
   | UnsolvedCoercionStcSolveErr AsCg.Subst (G.IxConstraint pos)
   deriving (Show, Eq, Ord)
+
+instance Pretty (StcSolveErr pos) where
+  pPrint (ImplErrStcSolveErr errs) =
+    hang "Implementation errors: " 4 $
+      bullets (fmap pPrint errs)
+  pPrint (AmbiguousStcSolveErr envs) =
+    hang "Ambigious solutions: " 4 $
+      bullets (fmap pPrint envs)
+  pPrint (DecodingCoercionStcSolveErr sort e) =
+    hang "Decoding coercion error:" 4 $
+      "When attempting to decode an expression at sort" <+> quotes (text sort) <+> ", encountered the expression" <+> pPrint e
+  pPrint (UnsolvedCoercionStcSolveErr sigma (i, c)) =
+    hang "Unsolved coercion: " 4 $
+      bullets
+        [ "sigma:" <+> pPrint sigma,
+          ("constraint #" <> pPrint i <> ":") <+> pPrint c
+        ]
 
 makeLenses ''StcSolveCtx
 makeLenses ''StcSolveEnv
@@ -115,7 +135,7 @@ solve cs = do
       tell msgs
       let (errs, envs) = results & partitionEithers
       case envs of
-        [] -> throwError $ FailureStcSolveErr errs
+        [] -> throwError $ ImplErrStcSolveErr errs
         [env] -> return env
         _ -> throwError $ AmbiguousStcSolveErr envs
 
@@ -147,6 +167,16 @@ mkRules = do
     [ AsCg.mkRule
         ("Roll" & Cg.RuleName)
         [Subtype "X" (DatTy "D") "cc" & AsCg.mkHyp]
-        (Subtype (RollCoercion "cc") (FAppTy "D" "X") "D")
+        (Subtype (RollCoercion "D" "cc") (FAppTy "D" "X") "D")
+        id,
+      AsCg.mkRule
+        ("IdData" & Cg.RuleName)
+        []
+        (Subtype (IdDataCoercion "D") (DatTy "D") (DatTy "D"))
+        id,
+      AsCg.mkRule
+        ("IdOmega" & Cg.RuleName)
+        []
+        (Subtype (IdOmegaCoercion "D") (OmegaTy "R") (OmegaTy "R"))
         id
     ]

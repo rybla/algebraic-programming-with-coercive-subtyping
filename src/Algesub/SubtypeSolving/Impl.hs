@@ -17,6 +17,9 @@ import Control.Monad.Writer (WriterT, runWriterT, tell)
 import Data.Function ((&))
 import ListT (ListT)
 import ListT qualified
+import Text.PrettyPrint (hang, text, (<+>))
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
+import Utility (bullets)
 
 data StcSolveImplCtx pos = StcSolveImplCtx
   { _dataScope :: [(G.TyName, G.Data pos)],
@@ -29,10 +32,21 @@ data StcSolveImplEnv pos = StcSolveImplEnv
   }
   deriving (Show, Eq, Ord)
 
+instance Pretty (StcSolveImplEnv pos) where
+  pPrint env =
+    hang "Solver implemenetation environment:" 4 $
+      bullets
+        [ hang "engine environment:" 4 $ pPrint env._engineEnv
+        ]
+
 data StcSolveImplErr pos
   = CatastrophicCgStcSolveErr Msg
   | CgStcSolveErr Cg.Error EngineEnv EngineTrace
   deriving (Show, Eq, Ord)
+
+instance Pretty (StcSolveImplErr pos) where
+  pPrint (CatastrophicCgStcSolveErr msg) = "Catastrophic Chronolog error: " <+> pPrint msg
+  pPrint (CgStcSolveErr err _env _tr) = "Chronolog error: " <+> pPrint err
 
 makeLenses ''StcSolveImplCtx
 makeLenses ''StcSolveImplEnv

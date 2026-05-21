@@ -6,7 +6,6 @@
 module Test.Algesub.Ex1 (spec) where
 
 import Algesub.Grammar
-import Algesub.Pretty (renderPretty)
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Algesub.SubtypeSolving qualified as SubtypeSolving
 import Chronolog.Engine (Gas (FiniteGas))
@@ -16,7 +15,9 @@ import Control.Monad.State (StateT (runStateT), evalStateT)
 import Control.Monad.Writer (WriterT (runWriterT))
 import Data.Function ((&))
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (testCase, (@?=), assertFailure)
+import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
+import Text.PrettyPrint (render, (<+>))
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 
 f1 = "f1" :: TmName
 
@@ -65,7 +66,7 @@ infer pre_a = do
       & runExceptT
 
   (ty, env) <- case tyResult of
-    Left err -> assertFailure $ show err
+    Left err -> assertFailure . render . pPrint $ err
     Right (ty', env) -> return (ty', env)
 
   return (ty, env)
@@ -80,13 +81,13 @@ check ty pre_a = do
       & runExceptT
 
   (_, env) <- case tyResult of
-    Left err -> assertFailure $ show err
+    Left err -> assertFailure . render . pPrint $ err
     Right (ty', env) -> return (ty', env)
 
   return env
 
 testCase_infer :: Tm a -> Ty -> TestTree
-testCase_infer pre_a ty = testCase ("infer " <> renderPretty pre_a <> " : " <> renderPretty ty) do
+testCase_infer pre_a ty = testCase (render $ "infer" <+> pPrint pre_a <+> ":" <+> pPrint ty) do
   (ty', _env) <- infer pre_a
   ty' @?= ty
 
@@ -103,7 +104,7 @@ spec =
             let pre_a = coercion (unroll "Nat") (var x1)
             env <- check (dat "Nat") pre_a
 
-            putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . renderPretty) env._constraints
+            putStrLn . render $ "constraints =" <+> foldMap (("\n    • " <>) . pPrint) env._constraints
 
             result <-
               SubtypeSolving.solve env._constraints
@@ -114,7 +115,7 @@ spec =
 
             -- (Either (StcSolveErr Int) (Solution Int, StcSolveEnv Int), [Msg])
             solution <- case result of
-              (Left err, _msgs) -> assertFailure $ show err
+              (Left err, _msgs) -> assertFailure . render . pPrint $ err
               (Right (solution, _env), _msgs) -> return solution
 
             putStrLn $ "solution = " <> show solution
@@ -124,8 +125,8 @@ spec =
             -- let pre_a = app (var f1) (var x1)
             -- (ty, env) <- infer pre_a
 
-            -- putStrLn $ "ty = " <> renderPretty ty
-            -- putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . renderPretty) env._constraints
+            -- putStrLn $ "ty = " <> pPrint ty
+            -- putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . pPrint) env._constraints
 
             return ()
         ]

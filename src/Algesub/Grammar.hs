@@ -5,11 +5,11 @@
 
 module Algesub.Grammar where
 
-import Algesub.Pretty (Pretty (pretty))
 import Control.Lens (Lens', view)
 import Control.Monad.State (MonadState, get, modify)
 import Data.String (IsString (fromString))
 import Text.PrettyPrint (hsep, parens, (<+>))
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 
 class LensPos a pos | a -> pos where
   atPos :: Lens' a pos
@@ -45,18 +45,18 @@ data Ty
   deriving (Show, Eq, Ord)
 
 instance Pretty Ty where
-  pretty (FAppTy delta alpha) = parens (pretty delta) <+> pretty alpha
-  pretty (ArrTy alpha beta) = parens (pretty alpha <+> "->" <+> pretty beta)
-  pretty (AlgTy delta xi) = parens (pretty delta <+> "=>" <+> pretty xi)
-  pretty (DatTy delta) = pretty delta
-  pretty (OmegaTy rho) = pretty rho
-  pretty (VarTy x) = pretty x
+  pPrint (FAppTy delta alpha) = parens (pPrint delta) <+> pPrint alpha
+  pPrint (ArrTy alpha beta) = parens (pPrint alpha <+> "->" <+> pPrint beta)
+  pPrint (AlgTy delta xi) = parens (pPrint delta <+> "=>" <+> pPrint xi)
+  pPrint (DatTy delta) = pPrint delta
+  pPrint (OmegaTy rho) = pPrint rho
+  pPrint (VarTy x) = pPrint x
 
 data TyVar = TyVar Int
   deriving (Show, Eq, Ord)
 
 instance Pretty TyVar where
-  pretty (TyVar i) = "?" <> pretty i
+  pPrint (TyVar i) = "?" <> pPrint i
 
 data Tm pos
   = -- | variable; x
@@ -95,13 +95,13 @@ data Tm pos
 deriving instance Functor Tm
 
 instance Pretty (Tm pos) where
-  pretty (VarTm _ x) = pretty x
-  pretty (ConTm _ c args) = pretty c <> parens (hsep $ fmap (<> ",") $ fmap pretty args)
-  pretty (LamTm _ x alpha b) = parens ("λ" <+> pretty x <+> ":" <+> pretty alpha <+> "." <+> pretty b)
-  pretty (AppTm _ f a) = parens (pretty f) <+> pretty a
-  pretty (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pretty f <+> ":" <+> pretty (ArrTy (OmegaTy rho) xi)) <+> parens (pretty x <+> ":" <+> pretty (FAppTy delta (OmegaTy rho))) <+> "in" <+> pretty b)
-  pretty (LetTm _ x alpha a b) = parens ("let" <+> pretty x <+> ":" <+> pretty alpha <+> "=" <+> pretty a <+> "in" <+> pretty b)
-  pretty (CoercionTm _ cc a) = parens (pretty cc) <+> pretty a
+  pPrint (VarTm _ x) = pPrint x
+  pPrint (ConTm _ c args) = pPrint c <> parens (hsep $ fmap (<> ",") $ fmap pPrint args)
+  pPrint (LamTm _ x alpha b) = parens ("λ" <+> pPrint x <+> ":" <+> pPrint alpha <+> "." <+> pPrint b)
+  pPrint (AppTm _ f a) = parens (pPrint f) <+> pPrint a
+  pPrint (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pPrint f <+> ":" <+> pPrint (ArrTy (OmegaTy rho) xi)) <+> parens (pPrint x <+> ":" <+> pPrint (FAppTy delta (OmegaTy rho))) <+> "in" <+> pPrint b)
+  pPrint (LetTm _ x alpha a b) = parens ("let" <+> pPrint x <+> ":" <+> pPrint alpha <+> "=" <+> pPrint a <+> "in" <+> pPrint b)
+  pPrint (CoercionTm _ cc a) = parens (pPrint cc) <+> pPrint a
 
 instance LensPos (Tm pos) pos where
   atPos ff (VarTm p x) = (\p' -> VarTm p' x) <$> ff p
@@ -116,57 +116,77 @@ data Data pos = Data [DataVariant pos]
   deriving (Show, Eq, Ord)
 
 instance Pretty (Data pos) where
-  pretty (Data vs) = hsep $ fmap ("|" <+>) $ fmap pretty vs
+  pPrint (Data vs) = hsep $ fmap ("|" <+>) $ fmap pPrint vs
 
 data DataVariant pos = DataVariant TmName [Ty]
   deriving (Show, Eq, Ord)
 
 instance Pretty (DataVariant pos) where
-  pretty (DataVariant c params) = pretty c <> hsep (fmap (<> ",") $ fmap pretty params)
+  pPrint (DataVariant c params) = pPrint c <> hsep (fmap (<> ",") $ fmap pPrint params)
 
 data Coercion
   = -- | catamorphism; (D => X) <: (D -> X)
     CataCoercion
-      --- | xi; X
-      Ty
       -- | delta; D
       TyName
-  | -- | roll functor fixpoint; D D <: D
+      --- | xi; X
+      Ty
+  | -- | roll functor fixpoint; X <: D |- D X <: D
     RollCoercion
       -- | delta; D
       TyName
-  | -- | unroll functor fixpoint; D <: D D
+      -- | X <: D
+      Coercion
+  | -- | unroll functor fixpoint; X <: D |- D <: D X
     UnrollCoercion
       -- | delta; D
       TyName
-  | -- | map a coercion over a functor; cc:(A <: B) -> (D A <: D B)
+      -- | X <: D
+      Coercion
+  | -- | map a coercion over a functor; X <: Y |- D X <: D Y
     CovariantCoercion
       -- | delta; D
       TyName
-      -- cc
+      -- X <: Y
       Coercion
+  | -- | identity for datatype; D <: D
+    IdDataCoercion
+      -- | delta; D
+      TyName
+  | -- | identity for omega type; R <: R
+    IdOmegaCoercion
+      -- | rho; R
+      TyName
   deriving (Show, Eq, Ord)
 
 instance Pretty Coercion where
-  pretty (CataCoercion xi delta) = "cata" <+> ("@" <> pretty xi) <+> ("@" <> pretty delta)
-  pretty (RollCoercion delta) = "roll" <+> ("@" <> pretty delta)
-  pretty (UnrollCoercion delta) = "unroll" <+> ("@" <> pretty delta)
-  pretty (CovariantCoercion delta cc) = "cov" <+> ("@" <> pretty delta) <+> pretty cc
+  pPrint (CataCoercion delta xi) = "cata" <+> ("@" <> pPrint delta) <+> ("@" <> pPrint xi)
+  pPrint (RollCoercion delta cc) = "roll" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (UnrollCoercion delta cc) = "unroll" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (CovariantCoercion delta cc) = "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (IdDataCoercion delta) = "idData" <+> ("@" <> pPrint delta)
+  pPrint (IdOmegaCoercion rho) = "idOmega" <+> ("@" <> pPrint rho)
 
 -- | From a coercion to its domain and codomain.
 fromCoercionToArrow :: Coercion -> (Ty, Ty)
-fromCoercionToArrow (CataCoercion xi delta) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
-fromCoercionToArrow (RollCoercion delta) = (FAppTy delta (DatTy delta), DatTy delta)
-fromCoercionToArrow (UnrollCoercion delta) = (DatTy delta, FAppTy delta (DatTy delta))
-fromCoercionToArrow (CovariantCoercion delta c) =
-  let (alpha, beta) = fromCoercionToArrow c
-   in (FAppTy delta alpha, FAppTy delta beta)
+fromCoercionToArrow (CataCoercion delta xi) = (AlgTy delta xi, ArrTy (DatTy delta) xi)
+fromCoercionToArrow (RollCoercion delta cc) = (FAppTy delta xi, DatTy delta)
+  where
+    (xi, _) = fromCoercionToArrow cc
+fromCoercionToArrow (UnrollCoercion delta cc) = (DatTy delta, FAppTy delta xi)
+  where
+    (xi, _) = fromCoercionToArrow cc
+fromCoercionToArrow (CovariantCoercion delta c) = (FAppTy delta xi, FAppTy delta yi)
+  where
+    (xi, yi) = fromCoercionToArrow c
+fromCoercionToArrow (IdDataCoercion delta) = (DatTy delta, DatTy delta)
+fromCoercionToArrow (IdOmegaCoercion delta) = (OmegaTy delta, OmegaTy delta)
 
 data TyName = TyName String
   deriving (Show, Eq, Ord)
 
 instance Pretty TyName where
-  pretty (TyName x) = pretty x
+  pPrint (TyName x) = pPrint x
 
 instance IsString TyName where
   fromString = TyName
@@ -180,7 +200,7 @@ data TmName = TmName String
 instance IsString TmName where fromString = TmName
 
 instance Pretty TmName where
-  pretty (TmName x) = pretty x
+  pPrint (TmName x) = pPrint x
 
 -- | Subtypechecking constraint.
 data Constraint pos
@@ -189,7 +209,7 @@ data Constraint pos
   deriving (Show, Eq, Ord)
 
 instance Pretty (Constraint pos) where
-  pretty (SubtypeConstraint _ alpha beta) = pretty alpha <+> "<:" <+> pretty beta
+  pPrint (SubtypeConstraint _ alpha beta) = pPrint alpha <+> "<:" <+> pPrint beta
 
 type IxConstraint pos = (Int, Constraint pos)
 

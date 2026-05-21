@@ -9,6 +9,7 @@ import Control.Monad.Except (ExceptT)
 import Control.Monad.Reader (ReaderT, asks)
 import Control.Monad.State (StateT, gets)
 import Data.Foldable (find)
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint), hang, (<+>))
 
 data StcInferCtx pos = StcInferCtx
   { _termScope :: [(TmName, Ty)]
@@ -22,6 +23,11 @@ data StcInferEnv pos = StcInferEnv
 data StcInferErr pos
   = MalscopedVarStcInferErr TmName
   deriving (Show, Eq, Ord)
+
+instance Pretty (StcInferErr pos) where
+  pPrint (MalscopedVarStcInferErr x) =
+    hang "Malscoped variable error:" 4 $
+      "The variable" <+> pPrint x <+> "was malscoped"
 
 makeLenses ''StcInferCtx
 makeLenses ''StcInferEnv

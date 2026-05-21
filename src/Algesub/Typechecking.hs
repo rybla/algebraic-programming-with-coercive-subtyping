@@ -1,3 +1,5 @@
+{- HLINT ignore "Use newtype instead of data" -}
+
 module Algesub.Typechecking where
 
 import Algesub.Grammar

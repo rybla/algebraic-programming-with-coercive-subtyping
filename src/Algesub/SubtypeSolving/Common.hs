@@ -89,25 +89,35 @@ instance IsoExpr G.TyVar where
 pattern CataCoercion :: Expr -> Expr -> Expr
 pattern CataCoercion x delta = "CataCoercion" :% [x, delta]
 
-pattern RollCoercion :: Expr -> Expr
-pattern RollCoercion delta = "RollCoercion" :% [delta]
+pattern RollCoercion :: Expr -> Expr -> Expr
+pattern RollCoercion delta cc = "RollCoercion" :% [delta, cc]
 
-pattern UnrollCoercion :: Expr -> Expr
-pattern UnrollCoercion delta = "UnrollCoercion" :% [delta]
+pattern UnrollCoercion :: Expr -> Expr -> Expr
+pattern UnrollCoercion delta cc = "UnrollCoercion" :% [delta, cc]
 
 pattern CovariantCoercion :: Expr -> Expr -> Expr
 pattern CovariantCoercion delta c = "CovariantCoercion" :% [delta, c]
 
-instance IsoExpr G.Coercion where
-  toExpr (G.CataCoercion x delta) = CataCoercion (toExpr x) (toExpr delta)
-  toExpr (G.RollCoercion delta) = RollCoercion (toExpr delta)
-  toExpr (G.UnrollCoercion delta) = UnrollCoercion (toExpr delta)
-  toExpr (G.CovariantCoercion delta c) = CovariantCoercion (toExpr delta) (toExpr c)
+pattern IdDataCoercion :: Expr -> Expr
+pattern IdDataCoercion delta = "IdDataCoercion" :% [delta]
 
-  fromExpr (CataCoercion x delta) = G.CataCoercion <$> fromExpr x <*> fromExpr delta
-  fromExpr (RollCoercion delta) = G.RollCoercion <$> fromExpr delta
-  fromExpr (UnrollCoercion delta) = G.UnrollCoercion <$> fromExpr delta
+pattern IdOmegaCoercion :: Expr -> Expr
+pattern IdOmegaCoercion rho = "IdOmegaCoercion" :% [rho]
+
+instance IsoExpr G.Coercion where
+  toExpr (G.CataCoercion delta xi) = CataCoercion (toExpr delta) (toExpr xi)
+  toExpr (G.RollCoercion delta cc) = RollCoercion (toExpr delta) (toExpr cc)
+  toExpr (G.UnrollCoercion delta cc) = UnrollCoercion (toExpr delta) (toExpr cc)
+  toExpr (G.CovariantCoercion delta c) = CovariantCoercion (toExpr delta) (toExpr c)
+  toExpr (G.IdDataCoercion delta) = IdDataCoercion (toExpr delta)
+  toExpr (G.IdOmegaCoercion rho) = IdOmegaCoercion (toExpr rho)
+
+  fromExpr (CataCoercion delta xi) = G.CataCoercion <$> fromExpr delta <*> fromExpr xi
+  fromExpr (RollCoercion delta cc) = G.RollCoercion <$> fromExpr delta <*> fromExpr cc
+  fromExpr (UnrollCoercion delta cc) = G.UnrollCoercion <$> fromExpr delta <*> fromExpr cc
   fromExpr (CovariantCoercion delta c) = G.CovariantCoercion <$> fromExpr delta <*> fromExpr c
+  fromExpr (IdDataCoercion delta) = G.IdDataCoercion <$> fromExpr delta
+  fromExpr (IdOmegaCoercion rho) = G.IdOmegaCoercion <$> fromExpr rho
   fromExpr e = Left ("Coercion", e)
 
 --------------------------------------------------------------------------------
