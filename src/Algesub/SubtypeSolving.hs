@@ -20,7 +20,7 @@ import Data.Foldable (foldlM)
 import Data.Function ((&))
 import Data.Map qualified as Map
 import ListT qualified
-import Text.PrettyPrint (hang, quotes, text, vcat, (<+>))
+import Text.PrettyPrint (hang, quotes, text, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 

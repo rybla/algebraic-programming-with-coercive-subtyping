@@ -17,7 +17,7 @@ import Control.Monad.Writer (WriterT, runWriterT, tell)
 import Data.Function ((&))
 import ListT (ListT)
 import ListT qualified
-import Text.PrettyPrint (hang, text, (<+>))
+import Text.PrettyPrint (hang, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 

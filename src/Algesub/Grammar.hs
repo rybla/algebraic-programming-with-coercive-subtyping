@@ -8,7 +8,7 @@ module Algesub.Grammar where
 import Control.Lens (Lens', view)
 import Control.Monad.State (MonadState, get, modify)
 import Data.String (IsString (fromString))
-import Text.PrettyPrint (hsep, parens, (<+>))
+import Text.PrettyPrint (hsep, parens, text, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 
 class LensPos a pos | a -> pos where
@@ -112,11 +112,17 @@ instance LensPos (Tm pos) pos where
   atPos ff (LetTm p x a alpha b) = (\p' -> LetTm p' x a alpha b) <$> ff p
   atPos ff (CoercionTm p c a) = (\p' -> CoercionTm p' c a) <$> ff p
 
-data Data pos = Data [DataVariant pos]
+-- TODO: probably want to define a specific type for this recursive argument
+-- rather than re-using the generic type variable structure, since I don't
+-- really handle type variables in general yet.
+--
+
+-- | Defines signature functor for a datatype.
+data Data pos = Data TyVar [DataVariant pos]
   deriving (Show, Eq, Ord)
 
 instance Pretty (Data pos) where
-  pPrint (Data vs) = hsep $ fmap ("|" <+>) $ fmap pPrint vs
+  pPrint (Data x vs) = "mu" <+> pPrint x <+> "." <+> hsep (fmap ("|" <+>) $ fmap pPrint vs)
 
 data DataVariant pos = DataVariant TmName [Ty]
   deriving (Show, Eq, Ord)
@@ -186,7 +192,7 @@ data TyName = TyName String
   deriving (Show, Eq, Ord)
 
 instance Pretty TyName where
-  pPrint (TyName x) = pPrint x
+  pPrint (TyName x) = text x
 
 instance IsString TyName where
   fromString = TyName
@@ -200,7 +206,7 @@ data TmName = TmName String
 instance IsString TmName where fromString = TmName
 
 instance Pretty TmName where
-  pPrint (TmName x) = pPrint x
+  pPrint (TmName x) = text x
 
 -- | Subtypechecking constraint.
 data Constraint pos

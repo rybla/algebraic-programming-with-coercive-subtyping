@@ -45,8 +45,9 @@ initialStcSolveCtx =
     { _dataScope =
         [ ( "Nat",
             Data
+              (TyVar 0)
               [ DataVariant "zero" [],
-                DataVariant "suc" [dat "Nat"]
+                DataVariant "suc" [VarTy (TyVar 0)]
               ]
           )
         ],
@@ -101,7 +102,7 @@ spec =
         ],
       testGroup "solve" $
         [ testCase "ex1" do
-            let pre_a = coercion (unroll "Nat") (var x1)
+            let pre_a = coercion (unroll "Nat" (idData "Nat")) (var x1)
             env <- check (dat "Nat") pre_a
 
             putStrLn . render $ "constraints =" <+> foldMap (("\n    • " <>) . pPrint) env._constraints
@@ -162,10 +163,14 @@ coercion cc a = CoercionTm () cc a
 
 -- Coercion
 
-cata xi delta = CataCoercion xi delta
+cata delta xi  = CataCoercion delta xi 
 
-roll delta = RollCoercion delta
+roll delta cc = RollCoercion delta cc 
 
-unroll delta = UnrollCoercion delta
+unroll delta cc = UnrollCoercion delta cc 
 
 cov delta cc = CovariantCoercion delta cc
+
+idData delta = IdDataCoercion delta 
+
+idOmega rho = IdOmegaCoercion rho
