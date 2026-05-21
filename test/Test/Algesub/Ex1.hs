@@ -1,11 +1,12 @@
 {- HLINT ignore "Eta reduce" -}
+{- HLINT ignore "Use camelCase" -}
+{- HLINT ignore "Redundant $" -}
 {-# OPTIONS_GHC -Wno-missing-signatures #-}
 
-module Test.Algesub.Ex1 where
+module Test.Algesub.Ex1 (spec) where
 
 import Algesub.Grammar
 import Algesub.Pretty (renderPretty)
-import Algesub.SubtypeInferring (infer)
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Control.Monad.Except (runExceptT)
 import Control.Monad.Reader (ReaderT (runReaderT))
@@ -14,39 +15,62 @@ import Data.Function ((&))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
+f1 = "f1" :: String
+
+x1 = "x1" :: String
+
+infer :: (MonadFail m) => Tm a -> m (Ty, SubtypeInferring.StcInferEnv Int)
+infer pre_a = do
+  a <- pre_a & annotateIntPos & flip evalStateT 0
+  tyResult <-
+    SubtypeInferring.infer a
+      & flip
+        runReaderT
+        ( SubtypeInferring.StcInferCtx
+            { _termScope =
+                [ (TmName (-1) f1, arr (dat "Nat") (dat "Nat")),
+                  (TmName (-2) x1, dat "Nat")
+                ]
+            }
+        )
+      & flip
+        runStateT
+        ( SubtypeInferring.StcInferEnv
+            { _tyVarCount = 0,
+              _constraints = []
+            }
+        )
+      & runExceptT
+
+  (ty, env) <- case tyResult of
+    Left err -> fail $ show err
+    Right (ty', env) -> return (ty', env)
+
+  return (ty, env)
+
+testCase_infer :: Tm a -> Ty -> TestTree
+testCase_infer pre_a ty = testCase ("infer " <> renderPretty pre_a <> " : " <> renderPretty ty) do
+  (ty', _env) <- infer pre_a
+  ty' @?= ty
+
 spec :: TestTree
 spec =
-  testGroup
-    "Ex1"
-    [ testCase "ex1" do
-        let pre_a = lam "x" (dat "Nat") (var "x")
-        a <- pre_a & annotateIntPos & flip evalStateT 0
-        a @?= a
+  testGroup "Ex1" $
+    [ testGroup "infer" $
+        [ testCase_infer
+            (lam "x" (dat "Nat") (var "x"))
+            (arr (dat "Nat") (dat "Nat"))
+        ],
+      testGroup "solve" $
+        [ testCase "ex1" do
+            let pre_a = app (var f1) (var x1)
+            (ty, env) <- infer pre_a
 
-        tyResult <-
-          infer a
-            & flip
-              runReaderT
-              ( SubtypeInferring.StcInferCtx
-                  { _termScope = []
-                  }
-              )
-            & flip
-              runStateT
-              ( SubtypeInferring.StcInferEnv
-                  { _tyVarCount = 0,
-                    _constraints = []
-                  }
-              )
-            & runExceptT
+            putStrLn $ "ty = " <> renderPretty ty
+            putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . renderPretty) env._constraints
 
-        ty <- case tyResult of
-          Left err -> fail $ show err
-          Right (ty, _) -> return ty
-
-        putStrLn $ renderPretty ty
-
-        return ()
+            return ()
+        ]
     ]
 
 -- Ty
