@@ -82,6 +82,22 @@ instance IsoExpr G.TyVar where
         Right (G.TyVar i)
   fromExpr e = Left ("TyVar", e)
 
+isVarTy :: Expr -> Bool
+isVarTy (Cg.VarExpr {}) = True
+isVarTy _ = False
+
+isOmegaTy :: Expr -> Bool
+isOmegaTy (OmegaTy {}) = True
+isOmegaTy _ = False
+
+isDatTy :: Expr -> Bool
+isDatTy (DatTy {}) = True
+isDatTy _ = False
+
+isFAppTy :: Expr -> Bool
+isFAppTy (FAppTy {}) = True
+isFAppTy _ = False
+
 --------------------------------------------------------------------------------
 -- Coercions (Expr)
 --------------------------------------------------------------------------------

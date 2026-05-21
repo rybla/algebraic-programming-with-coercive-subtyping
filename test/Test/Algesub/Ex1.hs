@@ -63,7 +63,7 @@ initialStcSolveCtx =
               ]
           )
         ],
-      _initialGas = FiniteGas 5
+      _initialGas = FiniteGas 50
     }
 
 initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Pos

@@ -1,4 +1,5 @@
 {- HLINT ignore "Use newtype instead of data" -}
+{- HLINT ignore "Use ||" -}
 
 module Algesub.SubtypeSolving where
 
@@ -118,7 +119,16 @@ solve cs = do
             rules = rules,
             goals = goals,
             -- TODO: real suspend function
-            shouldSuspend = const False,
+            shouldSuspend = \case
+              Cg.Goal (Subtype _cc alpha beta) _ _ ->
+                let viceVersa f g = (f alpha && g beta) || (g alpha && f beta)
+                 in or
+                      [ isVarTy alpha && isVarTy beta,
+                        isVarTy `viceVersa` isOmegaTy,
+                        isVarTy `viceVersa` isDatTy,
+                        isVarTy `viceVersa` isFAppTy
+                      ]
+              _ -> False,
             exprAliases = [],
             strategy = Cg.DepthFirstStrategy Cg.defaultDepthFirstStrategyOpts,
             useIndexing = False
