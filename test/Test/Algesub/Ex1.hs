@@ -16,7 +16,7 @@ import Control.Monad.State (StateT (runStateT), evalStateT)
 import Control.Monad.Writer (WriterT (runWriterT))
 import Data.Function ((&))
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (testCase, (@?=))
+import Test.Tasty.HUnit (testCase, (@?=), assertFailure)
 
 f1 = "f1" :: TmName
 
@@ -55,7 +55,7 @@ initialStcSolveCtx =
 initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Int
 initialStcSolveEnv = SubtypeSolving.StcSolveEnv {}
 
-infer :: (MonadFail m) => Tm a -> m (Ty, SubtypeInferring.StcInferEnv Int)
+infer :: Tm a -> IO (Ty, SubtypeInferring.StcInferEnv Int)
 infer pre_a = do
   a <- pre_a & annotateIntPos & flip evalStateT 0
   tyResult <-
@@ -65,12 +65,12 @@ infer pre_a = do
       & runExceptT
 
   (ty, env) <- case tyResult of
-    Left err -> fail $ show err
+    Left err -> assertFailure $ show err
     Right (ty', env) -> return (ty', env)
 
   return (ty, env)
 
-check :: (MonadFail m) => Ty -> Tm a -> m (SubtypeInferring.StcInferEnv Int)
+check :: Ty -> Tm a -> IO (SubtypeInferring.StcInferEnv Int)
 check ty pre_a = do
   a <- pre_a & annotateIntPos & flip evalStateT 0
   tyResult <-
@@ -80,7 +80,7 @@ check ty pre_a = do
       & runExceptT
 
   (_, env) <- case tyResult of
-    Left err -> fail $ show err
+    Left err -> assertFailure $ show err
     Right (ty', env) -> return (ty', env)
 
   return env
@@ -114,7 +114,7 @@ spec =
 
             -- (Either (StcSolveErr Int) (Solution Int, StcSolveEnv Int), [Msg])
             solution <- case result of
-              (Left err, _msgs) -> fail $ show err
+              (Left err, _msgs) -> assertFailure $ show err
               (Right (solution, _env), _msgs) -> return solution
 
             putStrLn $ "solution = " <> show solution
