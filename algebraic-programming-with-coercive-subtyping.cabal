@@ -27,6 +27,7 @@ library
   exposed-modules:
       Algesub.Chronolog
       Algesub.Grammar
+      Algesub.Pretty
       Algesub.SubtypeInferring
       Algesub.SubtypeSolving
       Algesub.SubtypeSolving.Common
@@ -153,6 +154,7 @@ test-suite algebraic-programming-with-coercive-subtyping-test
     , pretty
     , tasty
     , tasty-bench
+    , tasty-hunit
     , template-haskell
     , text
   default-language: GHC2021

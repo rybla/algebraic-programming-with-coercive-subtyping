@@ -1,10 +1,15 @@
 {- HLINT ignore "Use newtype instead of data" -}
 {- HLINT ignore "Avoid lambda using `infix`" -}
+{- HLINT ignore "Use <$>" -}
+{- HLINT ignore "Functor law" -}
 
 module Algesub.Grammar where
 
+import Algesub.Pretty (Pretty (pretty))
 import Control.Lens (Lens', view)
 import Control.Monad.State (MonadState, get, modify)
+import Data.String (IsString (fromString))
+import Text.PrettyPrint (hsep, parens, (<+>))
 
 class LensPos a pos | a -> pos where
   atPos :: Lens' a pos
@@ -13,12 +18,24 @@ getPos :: (LensPos a pos) => a -> pos
 getPos = view atPos
 
 data Ty
-  = -- | functor application; F A
-    FAppTy TyName Ty
+  = -- | functor application; D A
+    FAppTy
+      -- | delta; D
+      TyName
+      -- | alpha; A
+      Ty
   | -- | arrow; A -> B
-    ArrTy Ty Ty
-  | -- | algebra; A => B
-    AlgTy TyName Ty
+    ArrTy
+      -- | alpha; A
+      Ty
+      -- | beta; B
+      Ty
+  | -- | algebra; D => X
+    AlgTy
+      -- | delta; D
+      TyName
+      -- | xi; X
+      Ty
   | -- | datatype (datatypes do NOT have type parameters); D
     DatTy TyName
   | -- | omega type variable; X
@@ -27,8 +44,19 @@ data Ty
     VarTy TyVar
   deriving (Show, Eq)
 
+instance Pretty Ty where
+  pretty (FAppTy delta alpha) = parens (pretty delta) <+> pretty alpha
+  pretty (ArrTy alpha beta) = parens (pretty alpha <+> "->" <+> pretty beta)
+  pretty (AlgTy delta xi) = parens (pretty delta <+> "=>" <+> pretty xi)
+  pretty (DatTy delta) = pretty delta
+  pretty (OmegaTy rho) = pretty rho
+  pretty (VarTy x) = pretty x
+
 data TyVar = TyVar Int
   deriving (Show, Eq)
+
+instance Pretty TyVar where
+  pretty (TyVar i) = "?" <> pretty i
 
 data Tm pos
   = -- | variable; x
@@ -39,55 +67,87 @@ data Tm pos
     AppTm pos (Tm pos) (Tm pos)
   | -- | algebra term; omega D X f x in b
     --
-    -- Outside, `omega R D X f x in b : D => X`.
-    -- Inside `b`, `f : R -> X` and `x : F R`
+    -- Outside, `omega D X R f x in b : D => X`.
+    -- Inside `b`, `f : R -> X` and `x : D R`
     -- Here `X` is the return type of `b`.
-    OmegaTm pos TyName TyName Ty (TmName pos) (TmName pos) (Tm pos)
+    OmegaTm
+      pos
+      -- | delta; D
+      TyName
+      -- | xi; X
+      Ty
+      -- | rho; R
+      TyName
+      -- | f
+      (TmName pos)
+      -- | x
+      (TmName pos)
+      -- | b
+      (Tm pos)
   | -- | term definition; let x = a in b
     LetTm pos (TmName pos) Ty (Tm pos) (Tm pos)
   | -- coercion on a term; (c) a
     CoercionTm pos Coercion (Tm pos)
   deriving (Show, Eq)
 
+deriving instance Functor Tm
+
+instance Pretty (Tm pos) where
+  pretty (VarTm _ x) = pretty x
+  pretty (LamTm _ x alpha b) = parens ("λ" <+> pretty x <+> ":" <+> pretty alpha <+> "." <+> pretty b)
+  pretty (AppTm _ f a) = parens (pretty f) <+> pretty a
+  pretty (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pretty f <+> ":" <+> pretty (ArrTy (OmegaTy rho) xi)) <+> parens (pretty x <+> ":" <+> pretty (FAppTy delta (OmegaTy rho))) <+> "in" <+> pretty b)
+  pretty (LetTm _ x alpha a b) = parens ("let" <+> pretty x <+> ":" <+> pretty alpha <+> "=" <+> pretty a <+> "in" <+> pretty b)
+  pretty (CoercionTm _ cc a) = parens (pretty cc) <+> pretty a
+
 instance LensPos (Tm pos) pos where
   atPos ff (VarTm p x) = (\p' -> VarTm p' x) <$> ff p
   atPos ff (LamTm p x alpha b) = (\p' -> LamTm p' x alpha b) <$> ff p
   atPos ff (AppTm p f a) = (\p' -> AppTm p' f a) <$> ff p
-  atPos ff (OmegaTm p rho delta xi f x b) = (\p' -> OmegaTm p' rho delta xi f x b) <$> ff p
+  atPos ff (OmegaTm p delta xi rho f x b) = (\p' -> OmegaTm p' delta xi rho f x b) <$> ff p
   atPos ff (LetTm p x a alpha b) = (\p' -> LetTm p' x a alpha b) <$> ff p
   atPos ff (CoercionTm p c a) = (\p' -> CoercionTm p' c a) <$> ff p
-
-data DataDef pos = DataDef TyName (Data pos) (Tm pos)
-  deriving (Show, Eq)
 
 data Data pos = Data [DataVariant pos]
   deriving (Show, Eq)
 
+instance Pretty (Data pos) where
+  pretty (Data vs) = hsep $ fmap ("|" <+>) $ fmap pretty vs
+
 data DataVariant pos = DataVariant (TmName pos) [Ty]
   deriving (Show, Eq)
+
+instance Pretty (DataVariant pos) where
+  pretty (DataVariant c params) = pretty c <> hsep (fmap (<> ",") $ fmap pretty params)
 
 data Coercion
   = -- | catamorphism; (D => X) <: (D -> X)
     CataCoercion
-      --- | X
+      --- | xi; X
       Ty
-      -- | D
+      -- | delta; D
       TyName
-  | -- | roll functor fixpoint; F D <: D
+  | -- | roll functor fixpoint; D D <: D
     RollCoercion
-      -- | F, D
+      -- | delta; D
       TyName
-  | -- | unroll functor fixpoint; D <: F D
+  | -- | unroll functor fixpoint; D <: D D
     UnrollCoercion
-      -- | F, D
+      -- | delta; D
       TyName
-  | -- | map a coercion over a functor; c:(A <: B) -> (F A <: F B)
+  | -- | map a coercion over a functor; cc:(A <: B) -> (D A <: D B)
     CovariantCoercion
-      -- | F
+      -- | delta; D
       TyName
-      -- c
+      -- cc
       Coercion
   deriving (Show, Eq)
+
+instance Pretty Coercion where
+  pretty (CataCoercion xi delta) = "cata" <+> ("@" <> pretty xi) <+> ("@" <> pretty delta)
+  pretty (RollCoercion delta) = "roll" <+> ("@" <> pretty delta)
+  pretty (UnrollCoercion delta) = "unroll" <+> ("@" <> pretty delta)
+  pretty (CovariantCoercion delta cc) = "cov" <+> ("@" <> pretty delta) <+> pretty cc
 
 -- | From a coercion to its domain and codomain.
 fromCoercionToArrow :: Coercion -> (Ty, Ty)
@@ -101,11 +161,22 @@ fromCoercionToArrow (CovariantCoercion delta c) =
 data TyName = TyName String
   deriving (Show, Eq, Ord)
 
+instance Pretty TyName where
+  pretty (TyName x) = pretty x
+
+instance IsString TyName where
+  fromString = TyName
+
 matchTyName :: TyName -> TyName -> Bool
 matchTyName (TyName s1) (TyName s2) = s1 == s2
 
 data TmName pos = TmName pos String
   deriving (Show, Eq, Ord)
+
+deriving instance Functor TmName
+
+instance Pretty (TmName pos) where
+  pretty (TmName _ x) = pretty x
 
 matchTmName :: TmName pos -> TmName pos -> Bool
 matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
@@ -114,6 +185,9 @@ matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
 data Constraint pos
   = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
     SubtypeConstraint pos Ty Ty
+
+instance Pretty (Constraint pos) where
+  pretty (SubtypeConstraint _ alpha beta) = pretty alpha <+> "<:" <+> pretty beta
 
 type IxConstraint pos = (Int, Constraint pos)
 
@@ -127,7 +201,7 @@ instance AnnotateIntPos Tm where
   annotateIntPos (VarTm _ x) = VarTm <$> nextIntPos <*> annotateIntPos x
   annotateIntPos (LamTm _ x alpha b) = LamTm <$> nextIntPos <*> annotateIntPos x <*> return alpha <*> annotateIntPos b
   annotateIntPos (AppTm _ f a) = AppTm <$> nextIntPos <*> annotateIntPos f <*> annotateIntPos a
-  annotateIntPos (OmegaTm _ rho delta xi f x b) = OmegaTm <$> nextIntPos <*> return rho <*> return delta <*> return xi <*> annotateIntPos f <*> annotateIntPos x <*> annotateIntPos b
+  annotateIntPos (OmegaTm _ delta xi rho f x b) = OmegaTm <$> nextIntPos <*> return delta <*> return xi <*> return rho <*> annotateIntPos f <*> annotateIntPos x <*> annotateIntPos b
   annotateIntPos (LetTm _ x a alpha b) = LetTm <$> nextIntPos <*> annotateIntPos x <*> return a <*> annotateIntPos alpha <*> annotateIntPos b
   annotateIntPos (CoercionTm _ c a) = CoercionTm <$> nextIntPos <*> return c <*> annotateIntPos a
 

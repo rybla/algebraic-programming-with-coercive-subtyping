@@ -92,3 +92,4 @@ tests:
       - filepath
       - tasty
       - tasty-bench
+      - tasty-hunit

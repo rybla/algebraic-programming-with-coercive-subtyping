@@ -21,6 +21,7 @@ data StcInferEnv pos = StcInferEnv
 
 data StcInferErr pos
   = MalscopedVarStcInferErr (TmName pos)
+  deriving (Show, Eq, Ord)
 
 makeLenses ''StcInferCtx
 makeLenses ''StcInferEnv
@@ -75,7 +76,7 @@ infer (AppTm pApp f a) = do
   -- argument
   assertSubtype (getPos a) alpha' alpha
   return $ ArrTy alpha beta
-infer (OmegaTm _ rho delta xi f x b) = do
+infer (OmegaTm _ delta xi rho f x b) = do
   beta <-
     locally
       termScope

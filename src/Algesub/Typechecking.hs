@@ -62,7 +62,7 @@ infer (AppTm _ f a) =
       check alpha a
       return beta
     alpha -> throwError $ MaltypedNonArrowTcErr alpha f
-infer (OmegaTm _ rho delta xi f x b) = do
+infer (OmegaTm _ delta xi rho f x b) = do
   beta <-
     locally
       termScope
