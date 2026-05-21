@@ -51,23 +51,20 @@ pattern DatTy delta = "DatTy" :% [delta]
 pattern OmegaTy :: Expr -> Expr
 pattern OmegaTy c = "OmegaTy" :% [c]
 
-pattern VarTy :: Expr -> Expr
-pattern VarTy x = "VarTy" :% [x]
-
 instance IsoExpr G.Ty where
   toExpr (G.FAppTy delta alpha) = FAppTy (toExpr delta) (toExpr alpha)
   toExpr (G.ArrTy alpha beta) = ArrTy (toExpr alpha) (toExpr beta)
   toExpr (G.AlgTy delta alpha) = AlgTy (toExpr delta) (toExpr alpha)
   toExpr (G.DatTy delta) = DatTy (toExpr delta)
   toExpr (G.OmegaTy o) = OmegaTy (toExpr o)
-  toExpr (G.VarTy x) = VarTy (toExpr x)
+  toExpr (G.VarTy x) = toExpr x
 
   fromExpr (FAppTy delta alpha) = G.FAppTy <$> fromExpr delta <*> fromExpr alpha
   fromExpr (ArrTy alpha beta) = G.ArrTy <$> fromExpr alpha <*> fromExpr beta
   fromExpr (AlgTy delta alpha) = G.AlgTy <$> fromExpr delta <*> fromExpr alpha
   fromExpr (DatTy delta) = G.DatTy <$> fromExpr delta
   fromExpr (OmegaTy c) = G.OmegaTy <$> fromExpr c
-  fromExpr (VarTy x) = G.VarTy <$> fromExpr x
+  fromExpr e | Right x <- fromExpr e = return $ G.VarTy x
   fromExpr e = Left ("Ty", e)
 
 instance IsoExpr G.TyName where
@@ -77,9 +74,12 @@ instance IsoExpr G.TyName where
   fromExpr e = Left ("TyName", e)
 
 instance IsoExpr G.TyVar where
-  toExpr (G.TyVar i) = "TyVar" :% [toExpr i]
+  toExpr (G.TyVar i) = Cg.VarExpr (Cg.Var (V $ "TyVar:" <> show i) (Just i))
 
-  fromExpr ("TyVar" :% [i]) = G.TyVar <$> fromExpr i
+  fromExpr (Cg.VarExpr x)
+    | Just _ <- x.labelVar & (\(V s) -> s) & stripPrefix "TyVar:",
+      Just i <- x.indexVar =
+        Right (G.TyVar i)
   fromExpr e = Left ("TyVar", e)
 
 --------------------------------------------------------------------------------
@@ -104,6 +104,9 @@ pattern IdDataCoercion delta = "IdDataCoercion" :% [delta]
 pattern IdOmegaCoercion :: Expr -> Expr
 pattern IdOmegaCoercion rho = "IdOmegaCoercion" :% [rho]
 
+pattern SubArrCoercion :: Expr -> Expr -> Expr
+pattern SubArrCoercion ccX ccY = "SubArrCoercion" :% [ccX, ccY]
+
 instance IsoExpr G.Coercion where
   toExpr (G.CataCoercion delta xi) = CataCoercion (toExpr delta) (toExpr xi)
   toExpr (G.RollCoercion delta cc) = RollCoercion (toExpr delta) (toExpr cc)
@@ -111,6 +114,7 @@ instance IsoExpr G.Coercion where
   toExpr (G.CovariantCoercion delta c) = CovariantCoercion (toExpr delta) (toExpr c)
   toExpr (G.IdDataCoercion delta) = IdDataCoercion (toExpr delta)
   toExpr (G.IdOmegaCoercion rho) = IdOmegaCoercion (toExpr rho)
+  toExpr (G.SubArrCoercion ccX ccY) = SubArrCoercion (toExpr ccX) (toExpr ccY)
 
   fromExpr (CataCoercion delta xi) = G.CataCoercion <$> fromExpr delta <*> fromExpr xi
   fromExpr (RollCoercion delta cc) = G.RollCoercion <$> fromExpr delta <*> fromExpr cc
@@ -118,6 +122,7 @@ instance IsoExpr G.Coercion where
   fromExpr (CovariantCoercion delta c) = G.CovariantCoercion <$> fromExpr delta <*> fromExpr c
   fromExpr (IdDataCoercion delta) = G.IdDataCoercion <$> fromExpr delta
   fromExpr (IdOmegaCoercion rho) = G.IdOmegaCoercion <$> fromExpr rho
+  fromExpr (SubArrCoercion ccX ccY) = G.SubArrCoercion <$> fromExpr ccX <*> fromExpr ccY
   fromExpr e = Left ("Coercion", e)
 
 --------------------------------------------------------------------------------

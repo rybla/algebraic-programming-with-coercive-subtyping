@@ -163,6 +163,10 @@ data Coercion
     IdOmegaCoercion
       -- | rho; R
       TyName
+  | -- | X' <: X, Y <: Y' |- (X -> Y) <: (X' -> Y')
+    SubArrCoercion
+      Coercion
+      Coercion
   deriving (Show, Eq, Ord)
 
 instance Pretty Coercion where
@@ -172,6 +176,12 @@ instance Pretty Coercion where
   pPrint (CovariantCoercion delta cc) = "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
   pPrint (IdDataCoercion delta) = "idData" <+> ("@" <> pPrint delta)
   pPrint (IdOmegaCoercion rho) = "idOmega" <+> ("@" <> pPrint rho)
+  pPrint (SubArrCoercion ccX ccY) = "subArr" <+> pPrint ccX <+> pPrint ccY
+
+isIdCoercion :: Coercion -> Bool
+isIdCoercion (IdDataCoercion _) = True
+isIdCoercion (IdOmegaCoercion _) = True
+isIdCoercion _ = False
 
 -- | From a coercion to its domain and codomain.
 fromCoercionToArrow :: Coercion -> (Ty, Ty)
@@ -187,6 +197,10 @@ fromCoercionToArrow (CovariantCoercion delta c) = (FAppTy delta xi, FAppTy delta
     (xi, yi) = fromCoercionToArrow c
 fromCoercionToArrow (IdDataCoercion delta) = (DatTy delta, DatTy delta)
 fromCoercionToArrow (IdOmegaCoercion delta) = (OmegaTy delta, OmegaTy delta)
+fromCoercionToArrow (SubArrCoercion ccX ccY) = (xi', yi')
+  where
+    (xi', _xi) = fromCoercionToArrow ccX
+    (_yi, yi') = fromCoercionToArrow ccY
 
 data TyName = TyName String
   deriving (Show, Eq, Ord)

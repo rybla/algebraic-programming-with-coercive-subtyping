@@ -6,6 +6,7 @@ import Algesub.Chronolog
 import Algesub.Grammar qualified as G
 import Algesub.Utility (unlessM)
 import Chronolog.Common.Msg (Msg)
+import Chronolog.Common.Msg qualified as Msg
 import Chronolog.Engine qualified as Cg
 import Control.Lens (makeLenses, to, view, (.=))
 import Control.Monad (unless)
@@ -13,7 +14,7 @@ import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
 import Control.Monad.Reader (ReaderT, asks)
 import Control.Monad.State (StateT, gets)
 import Control.Monad.Trans (lift)
-import Control.Monad.Writer (WriterT, runWriterT, tell)
+import Control.Monad.Writer (MonadWriter, WriterT, runWriterT, tell)
 import Data.Function ((&))
 import ListT (ListT)
 import ListT qualified
@@ -61,10 +62,7 @@ type StcSolveImplT pos m =
             ( ListT
                 ( WriterT
                     EngineTrace
-                    ( WriterT
-                        [Msg]
-                        m
-                    )
+                    m
                 )
             )
         )
@@ -74,21 +72,24 @@ type StcSolveImplT pos m =
 -- Solver Algorithm
 --------------------------------------------------------------------------------
 
-solveOuter :: (Monad m) => StcSolveImplT pos m ()
+solveOuter :: (MonadWriter [Msg] m) => StcSolveImplT pos m ()
 solveOuter = do
+  lift $ lift $ lift $ lift $ lift $ tell [Msg.mk 0 $ hang "solveOuter" 4 mempty]
   solveInner
   -- TODO: process suspended goals
   unlessM (gets (view (engineEnv . to Cg.activeGoals . to null))) solveOuter
 
 -- | Repeat solveInnerStep until there are no more active goals.
-solveInner :: (Monad m) => StcSolveImplT pos m ()
+solveInner :: (MonadWriter [Msg] m) => StcSolveImplT pos m ()
 solveInner = do
+  lift $ lift $ lift $ lift $ lift $ tell [Msg.mk 0 $ hang "solveInner" 4 mempty]
   solveInnerStep
   env <- gets _engineEnv
   unless (null env.activeGoals) solveInner
 
-solveInnerStep :: (Monad m) => StcSolveImplT pos m ()
+solveInnerStep :: (MonadWriter [Msg] m) => StcSolveImplT pos m ()
 solveInnerStep = do
+  lift $ lift $ lift $ lift $ lift $ tell [Msg.mk 0 $ hang "solveInnerStep" 4 mempty]
   cfg <- asks _engineConfig
   env <- gets _engineEnv
   result :: (Either Msg (Either (Cg.Error, EngineEnv) [EngineEnv], EngineTrace), [Msg]) <-

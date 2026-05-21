@@ -7,20 +7,22 @@ import Algesub.Grammar (getPos)
 import Algesub.Grammar qualified as G
 import Algesub.SubtypeSolving.Common
 import Algesub.SubtypeSolving.Impl qualified as Impl
+import Algesub.Utility (pPrintMap)
 import Chronolog.Common.Msg (Msg)
+import Chronolog.Common.Msg qualified as Msg
 import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar qualified as Cg
 import Control.Lens (makeLenses)
 import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
 import Control.Monad.Reader (ReaderT (runReaderT), ask)
 import Control.Monad.State (StateT, execStateT)
-import Control.Monad.Writer (WriterT (runWriterT), tell)
+import Control.Monad.Writer (MonadWriter, WriterT (runWriterT), tell)
 import Data.Either (partitionEithers)
 import Data.Foldable (foldlM)
 import Data.Function ((&))
 import Data.Map qualified as Map
 import ListT qualified
-import Text.PrettyPrint (hang, quotes, text, (<+>))
+import Text.PrettyPrint (hang, quotes, text, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 
@@ -37,18 +39,27 @@ data StcSolveEnv pos = StcSolveEnv {}
 
 data StcSolveErr pos
   = ImplErrStcSolveErr [Impl.StcSolveImplErr pos]
-  | AmbiguousStcSolveErr [Impl.StcSolveImplEnv pos]
+  | AmbiguousStcSolveErr [(Impl.StcSolveImplEnv pos, Solution pos)]
   | DecodingCoercionStcSolveErr String AsCg.Expr
   | UnsolvedCoercionStcSolveErr AsCg.Subst (G.IxConstraint pos)
   deriving (Show, Eq, Ord)
 
-instance Pretty (StcSolveErr pos) where
+instance (Pretty pos) => Pretty (StcSolveErr pos) where
   pPrint (ImplErrStcSolveErr errs) =
     hang "Implementation errors: " 4 $
       bullets (fmap pPrint errs)
-  pPrint (AmbiguousStcSolveErr envs) =
+  pPrint (AmbiguousStcSolveErr results) =
     hang "Ambigious solutions: " 4 $
-      bullets (fmap pPrint envs)
+      bullets
+        ( fmap
+            ( \(env, sol) ->
+                vcat
+                  [ hang "Environment:" 4 $ pPrint env,
+                    pPrintMap "Solution:" sol
+                  ]
+            )
+            results
+        )
   pPrint (DecodingCoercionStcSolveErr sort e) =
     hang "Decoding coercion error:" 4 $
       "When attempting to decode an expression at sort" <+> quotes (text sort) <+> ", encountered the expression" <+> pPrint e
@@ -69,10 +80,7 @@ type StcSolveT pos m =
         (StcSolveEnv pos)
         ( ExceptT
             (StcSolveErr pos)
-            ( WriterT
-                [Msg]
-                m
-            )
+            m
         )
     )
 
@@ -84,14 +92,37 @@ type StcSolveT pos m =
 -- coercions into the original term such that the term is checkable without
 -- subtyping.
 solve ::
-  (Monad m, Show pos, Ord pos) =>
+  (MonadWriter [Msg] m, Show pos, Ord pos) =>
   [G.Constraint pos] ->
   StcSolveT pos m (Solution pos)
 solve cs = do
+  tell
+    [ Msg.mk 0 $
+        hang "solve" 4 . vcat $
+          [ hang "cs:" 4 $ bullets $ fmap pPrint cs
+          ]
+    ]
   let ics = cs & zip [0 ..]
   ctx0 <- ask
   -- env0 <- get
   rules <- mkRules
+  let goals = ics & fmap \ic@(i, _) -> AsCg.mkRequiredGoal (toAtomFromConstraint ic) i
+  tell
+    [ Msg.mk 0 $
+        hang "goals:" 4 . bullets $
+          fmap pPrint goals
+    ]
+  let cfg =
+        Cg.Config
+          { initialGas = ctx0._initialGas,
+            rules = rules,
+            goals = goals,
+            -- TODO: real suspend function
+            shouldSuspend = const False,
+            exprAliases = [],
+            strategy = Cg.DepthFirstStrategy Cg.defaultDepthFirstStrategyOpts,
+            useIndexing = False
+          }
   result ::
     ( ( [ Either
             (Impl.StcSolveImplErr pos)
@@ -104,26 +135,15 @@ solve cs = do
     Impl.solveOuter
       & flip
         runReaderT
-        ( Impl.StcSolveImplCtx
-            { _dataScope = ctx0._dataScope,
-              _engineConfig =
-                Cg.Config
-                  { initialGas = ctx0._initialGas,
-                    rules = rules,
-                    goals = ics & fmap \ic@(i, _) -> AsCg.mkRequiredGoal (toAtomFromConstraint ic) i,
-                    shouldSuspend = undefined,
-                    exprAliases = undefined,
-                    strategy = undefined,
-                    useIndexing = undefined
-                  }
-            }
-        )
+        Impl.StcSolveImplCtx
+          { _dataScope = ctx0._dataScope,
+            _engineConfig = cfg
+          }
       & flip
         execStateT
-        ( Impl.StcSolveImplEnv
-            { _engineEnv = Cg.mkEnv Cg.defaultConfig
-            }
-        )
+        Impl.StcSolveImplEnv
+          { _engineEnv = Cg.mkEnv cfg
+          }
       & runExceptT
       & ListT.toList
       & runWriterT
@@ -137,7 +157,9 @@ solve cs = do
       case envs of
         [] -> throwError $ ImplErrStcSolveErr errs
         [env] -> return env
-        _ -> throwError $ AmbiguousStcSolveErr envs
+        _ -> do
+          sols <- envs & traverse \env -> decodeCgSubst env._engineEnv.sigma ics
+          throwError $ AmbiguousStcSolveErr (envs `zip` sols)
 
   decodeCgSubst env._engineEnv.sigma ics
 
@@ -166,8 +188,8 @@ mkRules = do
   return
     [ AsCg.mkRule
         ("Roll" & Cg.RuleName)
-        [Subtype "X" (DatTy "D") "cc" & AsCg.mkHyp]
-        (Subtype (RollCoercion "D" "cc") (FAppTy "D" "X") "D")
+        [Subtype "cc" "X" (DatTy "D") & AsCg.mkHyp]
+        (Subtype (RollCoercion "D" "cc") (FAppTy "D" "X") (DatTy "D"))
         id,
       AsCg.mkRule
         ("IdData" & Cg.RuleName)
@@ -178,5 +200,12 @@ mkRules = do
         ("IdOmega" & Cg.RuleName)
         []
         (Subtype (IdOmegaCoercion "D") (OmegaTy "R") (OmegaTy "R"))
+        id,
+      AsCg.mkRule
+        ("Arr" & Cg.RuleName)
+        [ Subtype "ccX" "X'" "X" & AsCg.mkHyp,
+          Subtype "ccY" "Y" "Y'" & AsCg.mkHyp
+        ]
+        (Subtype (SubArrCoercion "ccX" "ccY") (ArrTy "X" "Y") (ArrTy "X'" "Y'"))
         id
     ]

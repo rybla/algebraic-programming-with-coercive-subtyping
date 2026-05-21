@@ -8,29 +8,39 @@ module Test.Algesub.Ex1 (spec) where
 import Algesub.Grammar
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Algesub.SubtypeSolving qualified as SubtypeSolving
+import Algesub.SubtypeSolving.Common (Solution)
+import Algesub.Utility (pPrintMap)
 import Chronolog.Engine (Gas (FiniteGas))
-import Control.Monad.Except (runExceptT)
+import Control.Monad (unless)
+import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT, throwError)
 import Control.Monad.Reader (ReaderT (runReaderT))
 import Control.Monad.State (StateT (runStateT), evalStateT)
-import Control.Monad.Writer (WriterT (runWriterT))
+import Control.Monad.Writer (MonadWriter (tell), WriterT (runWriterT))
 import Data.Function ((&))
+import Data.Map qualified as Map
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
-import Text.PrettyPrint (render, (<+>))
+import Test.Tasty.HUnit (assertFailure, testCase)
+import Text.PrettyPrint (Doc, hang, render, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
+import Utility (bullets)
+
+type Pos = Int
 
 f1 = "f1" :: TmName
 
 x1 = "x1" :: TmName
 
+x2 = "x2" :: TmName
+
 nat = "Nat" :: TyName
 
-initialStcInferCtx :: SubtypeInferring.StcInferCtx Int
+initialStcInferCtx :: SubtypeInferring.StcInferCtx Pos
 initialStcInferCtx =
   SubtypeInferring.StcInferCtx
     { _termScope =
         [ (f1, arr (dat nat) (dat nat)),
-          (x1, dat nat)
+          (x1, dat nat),
+          (x2, fapp nat (dat nat))
         ]
     }
 
@@ -41,7 +51,7 @@ initialStcInferEnv =
       _constraints = []
     }
 
-initialStcSolveCtx :: SubtypeSolving.StcSolveCtx Int
+initialStcSolveCtx :: SubtypeSolving.StcSolveCtx Pos
 initialStcSolveCtx =
   SubtypeSolving.StcSolveCtx
     { _dataScope =
@@ -53,13 +63,31 @@ initialStcSolveCtx =
               ]
           )
         ],
-      _initialGas = FiniteGas 100
+      _initialGas = FiniteGas 5
     }
 
-initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Int
+initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Pos
 initialStcSolveEnv = SubtypeSolving.StcSolveEnv {}
 
-infer :: Tm a -> IO (Ty, SubtypeInferring.StcInferEnv Int)
+--------------------------------------------------------------------------------
+-- Computations
+--------------------------------------------------------------------------------
+
+type T m = ExceptT Doc (WriterT [Doc] m)
+
+runT :: T IO a -> IO a
+runT m =
+  m & runExceptT & runWriterT >>= \case
+    (Left err, logs) ->
+      assertFailure . render $
+        hang "Error" 4 $
+          vcat
+            [ hang "Logs:" 4 $ vcat $ fmap (<> "\n") logs,
+              hang "Error:" 4 $ err
+            ]
+    (Right a, _logs) -> return a
+
+infer :: (Monad m) => Tm a -> T m (Ty, SubtypeInferring.StcInferEnv Pos)
 infer pre_a = do
   a <- pre_a & annotateIntPos & flip evalStateT 0
   tyResult <-
@@ -69,13 +97,13 @@ infer pre_a = do
       & runExceptT
 
   (ty, env) <- case tyResult of
-    Left err -> assertFailure . render . pPrint $ err
+    Left err -> throwError . pPrint $ err
     Right (ty', env) -> return (ty', env)
 
   return (ty, env)
 
-check :: Ty -> Tm a -> IO (SubtypeInferring.StcInferEnv Int)
-check ty pre_a = do
+check :: (Monad m) => Tm a -> Ty -> T m (SubtypeInferring.StcInferEnv Pos)
+check pre_a ty = do
   a <- pre_a & annotateIntPos & flip evalStateT 0
   tyResult <-
     SubtypeInferring.check ty a
@@ -84,15 +112,54 @@ check ty pre_a = do
       & runExceptT
 
   (_, env) <- case tyResult of
-    Left err -> assertFailure . render . pPrint $ err
+    Left err -> throwError . pPrint $ err
     Right (ty', env) -> return (ty', env)
 
   return env
 
+checkAndSolve :: (Monad m) => Tm a -> Ty -> T m (Solution Pos)
+checkAndSolve pre_a alpha = do
+  env <- check pre_a alpha
+  tell [hang "constraints:" 4 $ bullets (pPrint <$> env._constraints)]
+
+  result <-
+    SubtypeSolving.solve env._constraints
+      & flip runReaderT initialStcSolveCtx
+      & flip runStateT initialStcSolveEnv
+      & runExceptT
+      & runWriterT
+
+  solution <- case result of
+    (Left err, msgs) -> do
+      throwError $
+        vcat
+          [ "Failed to solve constraints:",
+            hang "Messages" 4 $ vcat (pPrint <$> msgs),
+            hang "Error:" 4 $ pPrint err
+          ]
+    (Right (solution, _env), _msgs) -> return solution
+
+  tell [pPrintMap "solution" solution]
+
+  return solution
+
 testCase_infer :: Tm a -> Ty -> TestTree
-testCase_infer pre_a ty = testCase (render $ "infer" <+> pPrint pre_a <+> ":" <+> pPrint ty) do
-  (ty', _env) <- infer pre_a
-  ty' @?= ty
+testCase_infer pre_a alpha = testCase (render $ "infer" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
+  (alpha', _env) <- infer pre_a & runT
+  unless (alpha' == alpha) . assertFailure . render $
+    hang "Inferred type does not match expected type" 4 . vcat $
+      [ "Inferred type:" <+> pPrint alpha',
+        "Expected type:" <+> pPrint alpha
+      ]
+
+testCase_checkAndSolve :: Tm a -> Ty -> Solution Pos -> TestTree
+testCase_checkAndSolve pre_a alpha sol = testCase (render $ "checkAndSolve" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
+  sol' <- checkAndSolve pre_a alpha & runT
+  unless (sol' == sol) . assertFailure . render $
+    hang "Found solution doesn't match expected solution" 4 . vcat $
+      [ pPrintMap "Found solution" sol',
+        pPrintMap "Expected solution" sol
+      ]
 
 spec :: TestTree
 spec =
@@ -103,35 +170,8 @@ spec =
             (arr (dat nat) (dat nat))
         ],
       testGroup "solve" $
-        [ testCase "ex1" do
-            let pre_a = coercion (unroll nat (idData nat)) (var x1)
-            env <- check (dat nat) pre_a
-
-            putStrLn . render $ "constraints =" <+> foldMap (("\n    • " <>) . pPrint) env._constraints
-
-            result <-
-              SubtypeSolving.solve env._constraints
-                & flip runReaderT initialStcSolveCtx
-                & flip runStateT initialStcSolveEnv
-                & runExceptT
-                & runWriterT
-
-            -- (Either (StcSolveErr Int) (Solution Int, StcSolveEnv Int), [Msg])
-            solution <- case result of
-              (Left err, _msgs) -> assertFailure . render . pPrint $ err
-              (Right (solution, _env), _msgs) -> return solution
-
-            putStrLn $ "solution = " <> show solution
-
-            return (),
-          testCase "ex2" do
-            -- let pre_a = app (var f1) (var x1)
-            -- (ty, env) <- infer pre_a
-
-            -- putStrLn $ "ty = " <> pPrint ty
-            -- putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . pPrint) env._constraints
-
-            return ()
+        [ testCase_checkAndSolve (var x1) (dat nat) (Map.fromList [(0, idData nat)]),
+          testCase_checkAndSolve (app (var f1) (var x1)) (dat nat) (Map.fromList [(0, idData nat)])
         ]
     ]
 

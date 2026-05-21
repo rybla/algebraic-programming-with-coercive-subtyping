@@ -77,12 +77,11 @@ infer (AppTm pApp f a) = do
   alpha <- freshVarTy
   beta <- freshVarTy
   phi <- infer f
-  alpha' <- infer a
   -- function
   assertSubtype pApp phi (ArrTy alpha beta)
   -- argument
-  assertSubtype (getPos a) alpha' alpha
-  return $ ArrTy alpha beta
+  check alpha a
+  return beta
 infer (OmegaTm _ delta xi rho f x b) = do
   beta <-
     locally
