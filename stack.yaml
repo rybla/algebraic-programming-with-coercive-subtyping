@@ -30,7 +30,7 @@ snapshot:
 #   - auto-update
 #   - wai
 packages:
-- .
+  - .
 # Dependency packages to be pulled from upstream that are not in the snapshot.
 # These entries can reference officially published versions as well as
 # forks / in-progress versions pinned to a git hash. For example:
@@ -43,8 +43,8 @@ packages:
 # extra-deps: []
 
 extra-deps:
-- git: https://github.com/rybla/chronolog.git
-  commit: 9e66aae619c51386a4cdffd413126160d15dca34
+  - git: https://github.com/rybla/chronolog.git
+    commit: 9192b4eac886b65d866472b13e0dbd931740925b
 
 # Override default flag values for project packages and extra-deps
 # flags: {}

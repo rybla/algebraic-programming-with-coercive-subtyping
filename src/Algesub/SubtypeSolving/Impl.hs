@@ -22,14 +22,17 @@ data StcSolveImplCtx pos = StcSolveImplCtx
   { _dataScope :: [(G.TyName, G.Data pos)],
     _engineConfig :: EngineConfig
   }
+  deriving (Show, Eq, Ord)
 
 data StcSolveImplEnv pos = StcSolveImplEnv
   { _engineEnv :: EngineEnv
   }
+  deriving (Show, Eq, Ord)
 
 data StcSolveImplErr pos
   = CatastrophicCgStcSolveErr Msg
   | CgStcSolveErr Cg.Error EngineEnv EngineTrace
+  deriving (Show, Eq, Ord)
 
 makeLenses ''StcSolveImplCtx
 makeLenses ''StcSolveImplEnv

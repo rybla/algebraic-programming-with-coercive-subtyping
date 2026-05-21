@@ -36,7 +36,8 @@ data StcSolveErr pos
   = FailureStcSolveErr [Impl.StcSolveImplErr pos]
   | AmbiguousStcSolveErr [Impl.StcSolveImplEnv pos]
   | DecodingCoercionStcSolveErr String AsCg.Expr
-  | UnsolvedCoercionStcSolveErr (G.IxConstraint pos)
+  | UnsolvedCoercionStcSolveErr AsCg.Subst (G.IxConstraint pos)
+  deriving (Show, Eq, Ord)
 
 makeLenses ''StcSolveCtx
 makeLenses ''StcSolveEnv
@@ -97,7 +98,12 @@ solve cs = do
                   }
             }
         )
-      & flip execStateT undefined
+      & flip
+        execStateT
+        ( Impl.StcSolveImplEnv
+            { _engineEnv = Cg.mkEnv Cg.defaultConfig
+            }
+        )
       & runExceptT
       & ListT.toList
       & runWriterT
@@ -126,7 +132,7 @@ decodeCgSubst (Cg.Subst sigma) =
         p = getPos c
      in case sigma & Map.lookup x of
           Nothing ->
-            throwError $ UnsolvedCoercionStcSolveErr ic
+            throwError $ UnsolvedCoercionStcSolveErr (Cg.Subst sigma) ic
           Just e -> do
             cc <- fromExpr e & either (throwError . uncurry DecodingCoercionStcSolveErr) return
             return $ sol & Map.insert p cc

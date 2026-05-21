@@ -11,7 +11,7 @@ import Control.Monad.State (StateT, gets)
 import Data.Foldable (find)
 
 data StcInferCtx pos = StcInferCtx
-  { _termScope :: [(TmName pos, Ty)]
+  { _termScope :: [(TmName, Ty)]
   }
 
 data StcInferEnv pos = StcInferEnv
@@ -20,7 +20,7 @@ data StcInferEnv pos = StcInferEnv
   }
 
 data StcInferErr pos
-  = MalscopedVarStcInferErr (TmName pos)
+  = MalscopedVarStcInferErr TmName
   deriving (Show, Eq, Ord)
 
 makeLenses ''StcInferCtx
@@ -48,9 +48,9 @@ assertSubtype p alpha beta = do
   constraints %= (SubtypeConstraint p alpha beta :)
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
-inferVar :: (Monad m) => TmName pos -> StcInferT pos m Ty
+inferVar :: (Monad m) => TmName -> StcInferT pos m Ty
 inferVar x =
-  asks (view (termScope . to (find (matchTmName x . fst)))) >>= \case
+  asks (view (termScope . to (find ((x ==) . fst)))) >>= \case
     Nothing -> throwError $ MalscopedVarStcInferErr x
     Just (_, alpha) -> return alpha
 
@@ -61,6 +61,7 @@ inferVar x =
 -- references are well-scoped).
 infer :: (Monad m) => Tm pos -> StcInferT pos m Ty
 infer (VarTm _ x) = inferVar x
+infer (ConTm _ c args) = undefined -- TODO: lookup datatype and this constructor to get input and output types of constructor
 infer (LamTm _ x alpha b) = do
   beta <-
     locally termScope ((x, alpha) :) $

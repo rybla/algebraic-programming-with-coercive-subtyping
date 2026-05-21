@@ -42,7 +42,7 @@ data Ty
     OmegaTy TyName
   | -- | type variable
     VarTy TyVar
-  deriving (Show, Eq)
+  deriving (Show, Eq, Ord)
 
 instance Pretty Ty where
   pretty (FAppTy delta alpha) = parens (pretty delta) <+> pretty alpha
@@ -53,18 +53,18 @@ instance Pretty Ty where
   pretty (VarTy x) = pretty x
 
 data TyVar = TyVar Int
-  deriving (Show, Eq)
+  deriving (Show, Eq, Ord)
 
 instance Pretty TyVar where
   pretty (TyVar i) = "?" <> pretty i
 
 data Tm pos
   = -- | variable; x
-    VarTm pos (TmName pos)
+    VarTm pos TmName
   | -- | constructor; c(...)
     ConTm pos TyName [Tm pos]
   | -- | lambda; fun (x : A) -> b
-    LamTm pos (TmName pos) Ty (Tm pos)
+    LamTm pos TmName Ty (Tm pos)
   | -- | application; (f) a
     AppTm pos (Tm pos) (Tm pos)
   | -- | algebra term; omega D X f x in b
@@ -81,21 +81,22 @@ data Tm pos
       -- | rho; R
       TyName
       -- | f
-      (TmName pos)
+      TmName
       -- | x
-      (TmName pos)
+      TmName
       -- | b
       (Tm pos)
   | -- | term definition; let x = a in b
-    LetTm pos (TmName pos) Ty (Tm pos) (Tm pos)
+    LetTm pos TmName Ty (Tm pos) (Tm pos)
   | -- coercion on a term; (c) a
     CoercionTm pos Coercion (Tm pos)
-  deriving (Show, Eq)
+  deriving (Show, Eq, Ord)
 
 deriving instance Functor Tm
 
 instance Pretty (Tm pos) where
   pretty (VarTm _ x) = pretty x
+  pretty (ConTm _ c args) = pretty c <> parens (hsep $ fmap (<> ",") $ fmap pretty args)
   pretty (LamTm _ x alpha b) = parens ("λ" <+> pretty x <+> ":" <+> pretty alpha <+> "." <+> pretty b)
   pretty (AppTm _ f a) = parens (pretty f) <+> pretty a
   pretty (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pretty f <+> ":" <+> pretty (ArrTy (OmegaTy rho) xi)) <+> parens (pretty x <+> ":" <+> pretty (FAppTy delta (OmegaTy rho))) <+> "in" <+> pretty b)
@@ -104,6 +105,7 @@ instance Pretty (Tm pos) where
 
 instance LensPos (Tm pos) pos where
   atPos ff (VarTm p x) = (\p' -> VarTm p' x) <$> ff p
+  atPos ff (ConTm p c args) = (\p' -> ConTm p' c args) <$> ff p
   atPos ff (LamTm p x alpha b) = (\p' -> LamTm p' x alpha b) <$> ff p
   atPos ff (AppTm p f a) = (\p' -> AppTm p' f a) <$> ff p
   atPos ff (OmegaTm p delta xi rho f x b) = (\p' -> OmegaTm p' delta xi rho f x b) <$> ff p
@@ -111,13 +113,13 @@ instance LensPos (Tm pos) pos where
   atPos ff (CoercionTm p c a) = (\p' -> CoercionTm p' c a) <$> ff p
 
 data Data pos = Data [DataVariant pos]
-  deriving (Show, Eq)
+  deriving (Show, Eq, Ord)
 
 instance Pretty (Data pos) where
   pretty (Data vs) = hsep $ fmap ("|" <+>) $ fmap pretty vs
 
-data DataVariant pos = DataVariant (TmName pos) [Ty]
-  deriving (Show, Eq)
+data DataVariant pos = DataVariant TmName [Ty]
+  deriving (Show, Eq, Ord)
 
 instance Pretty (DataVariant pos) where
   pretty (DataVariant c params) = pretty c <> hsep (fmap (<> ",") $ fmap pretty params)
@@ -143,7 +145,7 @@ data Coercion
       TyName
       -- cc
       Coercion
-  deriving (Show, Eq)
+  deriving (Show, Eq, Ord)
 
 instance Pretty Coercion where
   pretty (CataCoercion xi delta) = "cata" <+> ("@" <> pretty xi) <+> ("@" <> pretty delta)
@@ -172,21 +174,19 @@ instance IsString TyName where
 matchTyName :: TyName -> TyName -> Bool
 matchTyName (TyName s1) (TyName s2) = s1 == s2
 
-data TmName pos = TmName pos String
+data TmName = TmName String
   deriving (Show, Eq, Ord)
 
-deriving instance Functor TmName
+instance IsString TmName where fromString = TmName
 
-instance Pretty (TmName pos) where
-  pretty (TmName _ x) = pretty x
-
-matchTmName :: TmName pos -> TmName pos -> Bool
-matchTmName (TmName _ s1) (TmName _ s2) = s1 == s2
+instance Pretty TmName where
+  pretty (TmName x) = pretty x
 
 -- | Subtypechecking constraint.
 data Constraint pos
   = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
     SubtypeConstraint pos Ty Ty
+  deriving (Show, Eq, Ord)
 
 instance Pretty (Constraint pos) where
   pretty (SubtypeConstraint _ alpha beta) = pretty alpha <+> "<:" <+> pretty beta
@@ -200,15 +200,13 @@ class AnnotateIntPos f where
   annotateIntPos :: (MonadState Int m) => f a -> m (f Int)
 
 instance AnnotateIntPos Tm where
-  annotateIntPos (VarTm _ x) = VarTm <$> nextIntPos <*> annotateIntPos x
-  annotateIntPos (LamTm _ x alpha b) = LamTm <$> nextIntPos <*> annotateIntPos x <*> return alpha <*> annotateIntPos b
+  annotateIntPos (VarTm _ x) = VarTm <$> nextIntPos <*> return x
+  annotateIntPos (ConTm _ c args) = ConTm <$> nextIntPos <*> return c <*> (annotateIntPos `traverse` args)
+  annotateIntPos (LamTm _ x alpha b) = LamTm <$> nextIntPos <*> return x <*> return alpha <*> annotateIntPos b
   annotateIntPos (AppTm _ f a) = AppTm <$> nextIntPos <*> annotateIntPos f <*> annotateIntPos a
-  annotateIntPos (OmegaTm _ delta xi rho f x b) = OmegaTm <$> nextIntPos <*> return delta <*> return xi <*> return rho <*> annotateIntPos f <*> annotateIntPos x <*> annotateIntPos b
-  annotateIntPos (LetTm _ x a alpha b) = LetTm <$> nextIntPos <*> annotateIntPos x <*> return a <*> annotateIntPos alpha <*> annotateIntPos b
+  annotateIntPos (OmegaTm _ delta xi rho f x b) = OmegaTm <$> nextIntPos <*> return delta <*> return xi <*> return rho <*> return f <*> return x <*> annotateIntPos b
+  annotateIntPos (LetTm _ x a alpha b) = LetTm <$> nextIntPos <*> return x <*> return a <*> annotateIntPos alpha <*> annotateIntPos b
   annotateIntPos (CoercionTm _ c a) = CoercionTm <$> nextIntPos <*> return c <*> annotateIntPos a
-
-instance AnnotateIntPos TmName where
-  annotateIntPos (TmName _ x) = TmName <$> nextIntPos <*> return x
 
 nextIntPos :: (MonadState Int m) => m Int
 nextIntPos = do

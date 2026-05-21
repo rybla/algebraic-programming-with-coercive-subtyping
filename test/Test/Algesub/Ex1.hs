@@ -18,9 +18,9 @@ import Data.Function ((&))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
-f1 = "f1" :: String
+f1 = "f1" :: TmName
 
-x1 = "x1" :: String
+x1 = "x1" :: TmName
 
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Int
 initialStcInferCtx =
@@ -29,8 +29,6 @@ initialStcInferCtx =
         [ (f1, arr (dat "Nat") (dat "Nat")),
           (x1, dat "Nat")
         ]
-          & zip [0 ..]
-          & fmap \(i, (x, ty)) -> (TmName (negate i) x, ty)
     }
 
 initialStcInferEnv :: SubtypeInferring.StcInferEnv pos
@@ -46,8 +44,8 @@ initialStcSolveCtx =
     { _dataScope =
         [ ( "Nat",
             Data
-              [ DataVariant (TmName (-100) "zero") [],
-                DataVariant (TmName (-101) "suc") [dat "Nat"]
+              [ DataVariant "zero" [],
+                DataVariant "suc" [dat "Nat"]
               ]
           )
         ],
@@ -107,12 +105,19 @@ spec =
 
             putStrLn $ "constraints = " <> foldMap (("\n    • " <>) . renderPretty) env._constraints
 
-            _ <-
+            result <-
               SubtypeSolving.solve env._constraints
-                & flip runReaderT undefined
-                & flip runStateT undefined
+                & flip runReaderT initialStcSolveCtx
+                & flip runStateT initialStcSolveEnv
                 & runExceptT
                 & runWriterT
+
+            -- (Either (StcSolveErr Int) (Solution Int, StcSolveEnv Int), [Msg])
+            solution <- case result of
+              (Left err, _msgs) -> fail $ show err
+              (Right (solution, _env), _msgs) -> return solution
+
+            putStrLn $ "solution = " <> show solution
 
             return (),
           testCase "ex2" do
@@ -142,15 +147,15 @@ varTy x = VarTy (TyVar x)
 
 -- Tm
 
-var x = VarTm () (TmName () x)
+var x = VarTm () x
 
-lam x alpha b = LamTm () (TmName () x) alpha b
+lam x alpha b = LamTm () x alpha b
 
 app f a = AppTm () f a
 
 omega delta xi rho f x b = OmegaTm () delta xi rho f x b
 
-let_ x alpha a b = LetTm () (TmName () x) alpha a b
+let_ x alpha a b = LetTm () x alpha a b
 
 coercion cc a = CoercionTm () cc a
 

@@ -5,15 +5,15 @@
 
 packages:
 - completed:
-    commit: 9e66aae619c51386a4cdffd413126160d15dca34
+    commit: 9192b4eac886b65d866472b13e0dbd931740925b
     git: https://github.com/rybla/chronolog.git
     name: chronolog
     pantry-tree:
-      sha256: 1065bb79a8c808a16387f3b1fb1b161147920f113f60b026d8a858c69ef922ee
-      size: 4172
+      sha256: b7843374973a8d8c379e8d6c2d1965e65f733a44c07b2fcff8ac4224cbd791ce
+      size: 4173
     version: 0.1.0.0
   original:
-    commit: 9e66aae619c51386a4cdffd413126160d15dca34
+    commit: 9192b4eac886b65d866472b13e0dbd931740925b
     git: https://github.com/rybla/chronolog.git
 snapshots:
 - completed:

@@ -1,5 +1,3 @@
-{- HLINT ignore "Use newtype instead of data" -}
-
 module Algesub.Typechecking where
 
 import Algesub.Grammar
@@ -10,7 +8,7 @@ import Control.Monad.Reader (ReaderT, asks)
 import Data.Foldable (find)
 
 data TcCtx pos = TcCtx
-  { _termScope :: [(TmName pos, Ty)]
+  { _termScope :: [(TmName, Ty)]
   }
 
 makeLenses ''TcCtx
@@ -28,7 +26,7 @@ data TcErr pos
       Ty
       -- | Maltyped term
       (Tm pos)
-  | MalscopedVarTcErr (TmName pos)
+  | MalscopedVarTcErr TmName
 
 type TcT pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
 
@@ -43,14 +41,15 @@ unifyTy a (ArrTy alpha beta) (ArrTy alpha' beta') = do
 unifyTy a alpha alpha' = throwError $ MaltypedTcErr alpha alpha' a
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
-inferVar :: (Monad m) => TmName pos -> TcT pos m Ty
+inferVar :: (Monad m) => TmName -> TcT pos m Ty
 inferVar x =
-  asks (view (termScope . to (find (matchTmName x . fst)))) >>= \case
+  asks (view (termScope . to (find ((x ==) . fst)))) >>= \case
     Nothing -> throwError $ MalscopedVarTcErr x
     Just (_, alpha) -> return alpha
 
 infer :: (Monad m) => Tm pos -> TcT pos m Ty
 infer (VarTm _ x) = inferVar x
+infer (ConTm _ c args) = undefined -- TODO: lookup datatype and this constructor to get input and output types of constructor
 infer (LamTm _ x alpha b) = do
   beta <-
     locally termScope ((x, alpha) :) $
