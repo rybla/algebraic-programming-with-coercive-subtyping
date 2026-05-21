@@ -7,7 +7,6 @@ import Algesub.Grammar (GetPos (getPos))
 import Algesub.Grammar qualified as G
 import Algesub.SubtypeSolving.Common
 import Algesub.SubtypeSolving.Impl qualified as Impl
-import Algesub.Utility (ToInt)
 import Chronolog.Common.Msg (Msg)
 import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar qualified as Cg
@@ -21,10 +20,6 @@ import Data.Foldable (foldlM)
 import Data.Function ((&))
 import Data.Map qualified as Map
 import ListT qualified
-
--- [x] translate constraints to Chronolog
--- [ ] include subtyping rules as Chronolog assumptions
--- [x] run Chronolog
 
 --------------------------------------------------------------------------------
 -- Types
@@ -41,7 +36,7 @@ data StcSolveErr pos
   = FailureStcSolveErr [Impl.StcSolveImplErr pos]
   | AmbiguousStcSolveErr [Impl.StcSolveImplEnv pos]
   | DecodingCoercionStcSolveErr String AsCg.Expr
-  | UnsolvedCoercionStcSolveErr (G.Constraint pos)
+  | UnsolvedCoercionStcSolveErr (G.IxConstraint pos)
 
 makeLenses ''StcSolveCtx
 makeLenses ''StcSolveEnv
@@ -67,10 +62,14 @@ type StcSolveT pos m =
 -- | Solve a collection of constraints, where a solution is a placement of
 -- coercions into the original term such that the term is checkable without
 -- subtyping.
-solve :: (Monad m, IsoExpr pos, Show pos, ToInt pos) => [G.Constraint pos] -> StcSolveT pos m (Solution pos)
+solve ::
+  (Monad m, IsoExpr pos, Show pos, Ord pos) =>
+  [G.Constraint pos] ->
+  StcSolveT pos m (Solution pos)
 solve cs = do
+  let ics = cs & zip [0 ..]
   ctx0 <- ask
-  env0 <- get
+  -- env0 <- get
   rules <- mkRules
   result ::
     ( ( [ Either
@@ -90,10 +89,7 @@ solve cs = do
                 Cg.Config
                   { initialGas = ctx0._initialGas,
                     rules = rules,
-                    goals =
-                      cs
-                        & zip [0 ..]
-                        & fmap \(i, c) -> AsCg.mkRequiredGoal (toAtomFromConstraint c) i,
+                    goals = ics & fmap \ic@(i, _) -> AsCg.mkRequiredGoal (toAtomFromConstraint ic) i,
                     shouldSuspend = undefined,
                     exprAliases = undefined,
                     strategy = undefined,
@@ -117,24 +113,20 @@ solve cs = do
         [env] -> return env
         _ -> throwError $ AmbiguousStcSolveErr envs
 
-  -- TODO: use env._engineEnv.sigma to compute the coercions that go at specific points in the program.
-
-  -- TODO: convert env into a Solution
-
-  return undefined
+  decodeCgSubst env._engineEnv.sigma ics
 
 decodeCgSubst ::
-  (Ord pos, IsoExpr pos, Monad m, ToInt pos, Show pos) =>
+  (Ord pos, IsoExpr pos, Monad m, Show pos) =>
   AsCg.Subst ->
-  [G.Constraint pos] ->
+  [G.IxConstraint pos] ->
   StcSolveT pos m (Solution pos)
 decodeCgSubst (Cg.Subst sigma) =
-  flip foldlM Map.empty \sol c ->
-    let x = fromConstraintToVar c
+  flip foldlM Map.empty \sol ic@(_, c) ->
+    let x = fromIxConstraintToVar ic
         p = getPos c
      in case sigma & Map.lookup x of
           Nothing ->
-            throwError $ UnsolvedCoercionStcSolveErr c
+            throwError $ UnsolvedCoercionStcSolveErr ic
           Just e -> do
             cc <- fromExpr e & either (throwError . uncurry DecodingCoercionStcSolveErr) return
             return $ sol & Map.insert p cc

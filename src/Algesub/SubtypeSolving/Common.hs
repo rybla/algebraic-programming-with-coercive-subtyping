@@ -2,7 +2,6 @@ module Algesub.SubtypeSolving.Common where
 
 import Algesub.Chronolog
 import Algesub.Grammar qualified as G
-import Algesub.Utility (ToInt, toInt)
 import Chronolog.Grammar (pattern (:%))
 import Chronolog.Grammar qualified as Cg
 import Data.Function ((&))
@@ -21,17 +20,17 @@ class IsoExpr a where
 --------------------------------------------------------------------------------
 
 pattern Subtype :: Expr -> Expr -> Expr -> Atom
-pattern Subtype alpha beta cc = Cg.Atom "Subtype" [alpha, beta, cc]
+pattern Subtype cc alpha beta = Cg.Atom "Subtype" [cc, alpha, beta]
 
 -- TODO: fill the undefined depending on if this is an assumption or requirement
-toAtomFromConstraint :: (IsoExpr pos, Show pos, ToInt pos) => G.Constraint pos -> Atom
-toAtomFromConstraint c@(G.SubtypeConstraint _ alpha beta) =
-  Subtype (toExpr alpha) (toExpr beta) (Cg.VarExpr (fromConstraintToVar c))
+toAtomFromConstraint :: (IsoExpr pos, Show pos) => G.IxConstraint pos -> Atom
+toAtomFromConstraint c@(_, G.SubtypeConstraint _ alpha beta) =
+  Subtype (Cg.VarExpr (fromIxConstraintToVar c)) (toExpr alpha) (toExpr beta)
 
 -- | There is a pure mapping from constraints to variables, which uses a
 -- constraint's position to uniquely specify the variable.
-fromConstraintToVar :: (Show pos, ToInt pos) => G.Constraint pos -> Var
-fromConstraintToVar (G.SubtypeConstraint pos _ _) = Cg.Var (V (show pos)) (Just (toInt pos))
+fromIxConstraintToVar :: (Show pos) => G.IxConstraint pos -> Var
+fromIxConstraintToVar (i, G.SubtypeConstraint pos _ _) = Cg.Var (V (show pos)) (Just i)
 
 --------------------------------------------------------------------------------
 -- Types (Expr)

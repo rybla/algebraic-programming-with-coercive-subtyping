@@ -111,5 +111,7 @@ data Constraint pos
   = -- | A constraint of the form `alpha <: beta` that implies a coercion at the specified position.
     SubtypeConstraint pos (Ty pos) (Ty pos)
 
+type IxConstraint pos = (Int, Constraint pos)
+
 instance GetPos (Constraint pos) pos where
   getPos (SubtypeConstraint pos _ _) = pos
