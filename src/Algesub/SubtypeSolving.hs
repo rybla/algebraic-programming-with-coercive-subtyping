@@ -3,7 +3,7 @@
 module Algesub.SubtypeSolving where
 
 import Algesub.Chronolog qualified as AsCg
-import Algesub.Grammar (GetPos (getPos))
+import Algesub.Grammar (getPos)
 import Algesub.Grammar qualified as G
 import Algesub.SubtypeSolving.Common
 import Algesub.SubtypeSolving.Impl qualified as Impl
@@ -13,7 +13,7 @@ import Chronolog.Grammar qualified as Cg
 import Control.Lens (makeLenses)
 import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
 import Control.Monad.Reader (ReaderT (runReaderT), ask)
-import Control.Monad.State (StateT, execStateT, get)
+import Control.Monad.State (StateT, execStateT)
 import Control.Monad.Writer (WriterT (runWriterT), tell)
 import Data.Either (partitionEithers)
 import Data.Foldable (foldlM)
@@ -63,7 +63,7 @@ type StcSolveT pos m =
 -- coercions into the original term such that the term is checkable without
 -- subtyping.
 solve ::
-  (Monad m, IsoExpr pos, Show pos, Ord pos) =>
+  (Monad m, Show pos, Ord pos) =>
   [G.Constraint pos] ->
   StcSolveT pos m (Solution pos)
 solve cs = do
@@ -116,7 +116,7 @@ solve cs = do
   decodeCgSubst env._engineEnv.sigma ics
 
 decodeCgSubst ::
-  (Ord pos, IsoExpr pos, Monad m, Show pos) =>
+  (Ord pos, Monad m, Show pos) =>
   AsCg.Subst ->
   [G.IxConstraint pos] ->
   StcSolveT pos m (Solution pos)

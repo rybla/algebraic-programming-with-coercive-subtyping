@@ -117,6 +117,7 @@ test-suite algebraic-programming-with-coercive-subtyping-test
   type: exitcode-stdio-1.0
   main-is: Spec.hs
   other-modules:
+      Test.Algesub.Ex1
       Paths_algebraic_programming_with_coercive_subtyping
   autogen-modules:
       Paths_algebraic_programming_with_coercive_subtyping
@@ -150,6 +151,8 @@ test-suite algebraic-programming-with-coercive-subtyping-test
     , mtl
     , parallel
     , pretty
+    , tasty
+    , tasty-bench
     , template-haskell
     , text
   default-language: GHC2021

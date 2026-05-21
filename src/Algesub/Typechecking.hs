@@ -10,7 +10,7 @@ import Control.Monad.Reader (ReaderT, asks)
 import Data.Foldable (find)
 
 data TcCtx pos = TcCtx
-  { _termScope :: [(TmName pos, Ty pos)]
+  { _termScope :: [(TmName pos, Ty)]
   }
 
 makeLenses ''TcCtx
@@ -18,14 +18,14 @@ makeLenses ''TcCtx
 data TcErr pos
   = MaltypedTcErr
       -- | Expected type
-      (Ty pos)
+      Ty
       -- | Actual type
-      (Ty pos)
+      Ty
       -- | Maltyped term
       (Tm pos)
   | MaltypedNonArrowTcErr
       -- | Actual type
-      (Ty pos)
+      Ty
       -- | Maltyped term
       (Tm pos)
   | MalscopedVarTcErr (TmName pos)
@@ -33,7 +33,7 @@ data TcErr pos
 type TcT pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
 
 -- | Unifies two types, or throws if they fail to unify. Ignores positions.
-unifyTy :: (Monad m) => Tm pos -> Ty pos -> Ty pos -> TcT pos m ()
+unifyTy :: (Monad m) => Tm pos -> Ty -> Ty -> TcT pos m ()
 unifyTy a t@(FAppTy delta alpha) t'@(FAppTy delta' alpha') = do
   unless (matchTyName delta delta') $ throwError $ MaltypedTcErr t t' a
   unifyTy a alpha alpha'
@@ -43,13 +43,13 @@ unifyTy a (ArrTy alpha beta) (ArrTy alpha' beta') = do
 unifyTy a alpha alpha' = throwError $ MaltypedTcErr alpha alpha' a
 
 -- | Infer the type of a term variable, or throws if the variable is malscoped.
-inferVar :: (Monad m) => TmName pos -> TcT pos m (Ty pos)
+inferVar :: (Monad m) => TmName pos -> TcT pos m Ty
 inferVar x =
   asks (view (termScope . to (find (matchTmName x . fst)))) >>= \case
     Nothing -> throwError $ MalscopedVarTcErr x
     Just (_, alpha) -> return alpha
 
-infer :: (Monad m) => Tm pos -> TcT pos m (Ty pos)
+infer :: (Monad m) => Tm pos -> TcT pos m Ty
 infer (VarTm _ x) = inferVar x
 infer (LamTm _ x alpha b) = do
   beta <-
@@ -62,12 +62,12 @@ infer (AppTm _ f a) =
       check alpha a
       return beta
     alpha -> throwError $ MaltypedNonArrowTcErr alpha f
-infer (OmegaTm p delta xi f x b) = do
+infer (OmegaTm _ rho delta xi f x b) = do
   beta <-
     locally
       termScope
-      ( [ (x, FAppTy delta (OmegaConstTy (OmegaConst p))),
-          (f, ArrTy (OmegaConstTy (OmegaConst p)) xi)
+      ( [ (x, FAppTy delta (OmegaTy rho)),
+          (f, ArrTy (OmegaTy rho) xi)
         ]
           ++
       )
@@ -82,5 +82,5 @@ infer (CoercionTm _ c a) = do
   check alpha a
   return beta
 
-check :: (Monad m) => Ty pos -> Tm pos -> TcT pos m ()
+check :: (Monad m) => Ty -> Tm pos -> TcT pos m ()
 check alpha a = unifyTy a alpha =<< infer a

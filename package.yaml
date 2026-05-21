@@ -89,3 +89,6 @@ tests:
       - -with-rtsopts=-N
     dependencies:
       - algebraic-programming-with-coercive-subtyping
+      - filepath
+      - tasty
+      - tasty-bench

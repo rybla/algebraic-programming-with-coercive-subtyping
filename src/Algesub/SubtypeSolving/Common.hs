@@ -9,7 +9,7 @@ import Data.List (stripPrefix)
 import Data.Map (Map)
 import Text.Read (readMaybe)
 
-type Solution pos = Map pos (G.Coercion pos)
+type Solution pos = Map pos G.Coercion
 
 class IsoExpr a where
   toExpr :: a -> Expr
@@ -23,7 +23,7 @@ pattern Subtype :: Expr -> Expr -> Expr -> Atom
 pattern Subtype cc alpha beta = Cg.Atom "Subtype" [cc, alpha, beta]
 
 -- TODO: fill the undefined depending on if this is an assumption or requirement
-toAtomFromConstraint :: (IsoExpr pos, Show pos) => G.IxConstraint pos -> Atom
+toAtomFromConstraint :: (Show pos) => G.IxConstraint pos -> Atom
 toAtomFromConstraint c@(_, G.SubtypeConstraint _ alpha beta) =
   Subtype (Cg.VarExpr (fromIxConstraintToVar c)) (toExpr alpha) (toExpr beta)
 
@@ -48,33 +48,27 @@ pattern AlgTy delta alpha = "AlgTy" :% [delta, alpha]
 pattern DatTy :: Expr -> Expr
 pattern DatTy delta = "DatTy" :% [delta]
 
-pattern OmegaConstTy :: Expr -> Expr
-pattern OmegaConstTy c = "OmegaConstTy" :% [c]
+pattern OmegaTy :: Expr -> Expr
+pattern OmegaTy c = "OmegaTy" :% [c]
 
 pattern VarTy :: Expr -> Expr
 pattern VarTy x = "VarTy" :% [x]
 
-instance (IsoExpr pos) => IsoExpr (G.Ty pos) where
+instance IsoExpr G.Ty where
   toExpr (G.FAppTy delta alpha) = FAppTy (toExpr delta) (toExpr alpha)
   toExpr (G.ArrTy alpha beta) = ArrTy (toExpr alpha) (toExpr beta)
   toExpr (G.AlgTy delta alpha) = AlgTy (toExpr delta) (toExpr alpha)
   toExpr (G.DatTy delta) = DatTy (toExpr delta)
-  toExpr (G.OmegaConstTy c) = OmegaConstTy (toExpr c)
+  toExpr (G.OmegaTy o) = OmegaTy (toExpr o)
   toExpr (G.VarTy x) = VarTy (toExpr x)
 
   fromExpr (FAppTy delta alpha) = G.FAppTy <$> fromExpr delta <*> fromExpr alpha
   fromExpr (ArrTy alpha beta) = G.ArrTy <$> fromExpr alpha <*> fromExpr beta
   fromExpr (AlgTy delta alpha) = G.AlgTy <$> fromExpr delta <*> fromExpr alpha
   fromExpr (DatTy delta) = G.DatTy <$> fromExpr delta
-  fromExpr (OmegaConstTy c) = G.OmegaConstTy <$> fromExpr c
+  fromExpr (OmegaTy c) = G.OmegaTy <$> fromExpr c
   fromExpr (VarTy x) = G.VarTy <$> fromExpr x
   fromExpr e = Left ("Ty", e)
-
-instance (IsoExpr pos) => IsoExpr (G.OmegaConst pos) where
-  toExpr (G.OmegaConst p) = "OmegaConst" :% [toExpr p]
-
-  fromExpr ("OmegaConst" :% [p]) = G.OmegaConst <$> fromExpr p
-  fromExpr e = Left ("OmegaConst", e)
 
 instance IsoExpr G.TyName where
   toExpr (G.TyName s) = "TyName" :% [toExpr s]
@@ -104,7 +98,7 @@ pattern UnrollCoercion delta = "UnrollCoercion" :% [delta]
 pattern CovariantCoercion :: Expr -> Expr -> Expr
 pattern CovariantCoercion delta c = "CovariantCoercion" :% [delta, c]
 
-instance (IsoExpr pos) => IsoExpr (G.Coercion pos) where
+instance IsoExpr G.Coercion where
   toExpr (G.CataCoercion x delta) = CataCoercion (toExpr x) (toExpr delta)
   toExpr (G.RollCoercion delta) = RollCoercion (toExpr delta)
   toExpr (G.UnrollCoercion delta) = UnrollCoercion (toExpr delta)
