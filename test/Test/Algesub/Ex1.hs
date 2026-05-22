@@ -174,6 +174,18 @@ spec =
           testCase_subtypeSolveAndTypeCheck
             "suc(zero)"
             (con nat suc [con nat zero []])
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "true"
+            (con bool true [])
+            (dat bool),
+          testCase_subtypeSolveAndTypeCheck
+            "false"
+            (con bool false [])
+            (dat bool),
+          testCase_subtypeSolveAndTypeCheck
+            "omega01"
+            (omega nat (dat bool) "R" "f" "x" (con bool true []))
             (dat nat)
         ]
     ]
@@ -188,6 +200,12 @@ dataScope =
         Data
           [ DataVariant zero [],
             DataVariant suc [DataParamTy]
+          ]
+      ),
+      ( bool,
+        Data
+          [ DataVariant true [],
+            DataVariant false []
           ]
       )
     ]
@@ -412,6 +430,10 @@ suc = "suc" :: TmName
 nat = "Nat" :: TyName
 
 bool = "Bool" :: TyName
+
+true = "true" :: TmName
+
+false = "false" :: TmName
 
 -- Ty
 

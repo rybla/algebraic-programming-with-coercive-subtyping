@@ -1,0 +1,3 @@
+original                       : Bool.false()
+with explicit coercions        : (roll @Bool (idData @Bool)) Bool.false()
+with pruned explicit coercions : (roll @Bool (idData @Bool)) Bool.false()
