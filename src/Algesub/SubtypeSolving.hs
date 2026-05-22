@@ -32,7 +32,7 @@ import Utility (bullets)
 --------------------------------------------------------------------------------
 
 data StcSolveCtx pos = StcSolveCtx
-  { _dataScope :: [(G.TyName, G.Data pos)],
+  { _dataScope :: [(G.TyName, G.Data)],
     _initialGas :: Cg.Gas
   }
 

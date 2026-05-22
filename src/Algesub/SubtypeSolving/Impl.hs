@@ -29,7 +29,7 @@ import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 
 data StcSolveImplCtx pos = StcSolveImplCtx
-  { _dataScope :: [(G.TyName, G.Data pos)],
+  { _dataScope :: [(G.TyName, G.Data)],
     _engineConfig :: EngineConfig
   }
   deriving (Show, Eq, Ord)

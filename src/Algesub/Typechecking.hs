@@ -9,6 +9,10 @@ import Control.Monad.Except (ExceptT, MonadError (throwError))
 import Control.Monad.Reader (ReaderT, asks)
 import Data.Foldable (find)
 
+--------------------------------------------------------------------------------
+-- Types
+--------------------------------------------------------------------------------
+
 data TcCtx pos = TcCtx
   { _termScope :: [(TmName, Ty)]
   }
@@ -31,6 +35,12 @@ data TcErr pos
   | MalscopedVarTcErr TmName
 
 type TcT pos m = ReaderT (TcCtx pos) (ExceptT (TcErr pos) m)
+
+--------------------------------------------------------------------------------
+-- Computations
+--------------------------------------------------------------------------------
+
+-- TODO: actually we do need to handle type variables and unifying type variables
 
 -- | Unifies two types, or throws if they fail to unify. Ignores positions.
 unifyTy :: (Monad m) => Tm pos -> Ty -> Ty -> TcT pos m ()

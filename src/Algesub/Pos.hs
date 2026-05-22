@@ -6,18 +6,18 @@ import Data.Function ((&))
 import Data.Functor ((<&>))
 import Data.Map qualified as Map
 
-class (Ord a) => OrdXXX a where
+class (Ord a) => Ord2D a where
   -- succ in dim 1
-  next1OrdXXX :: a -> a
+  succ1 :: a -> a
 
   -- succ in dim2
-  next2OrdXXX :: a -> a
+  succ2 :: a -> a
 
-instance OrdXXX [Int] where
-  next1OrdXXX [] = error "The `[Int]` must have at least one element in order for `next1OrdXXX` to be distinct from `next2OrdXXX`"
-  next1OrdXXX (x : xs) = x + 1 : xs
+instance Ord2D [Int] where
+  succ1 [] = error "The `[Int]` must have at least one element in order for `succ1` to be distinct from `succ2`"
+  succ1 (x : xs) = x + 1 : xs
 
-  next2OrdXXX xs = 0 : xs
+  succ2 xs = 0 : xs
 
 type Pos = [Int]
 
@@ -39,13 +39,13 @@ instance AnnotatePos Tm where
 nextPos :: (MonadState Pos m) => m Pos
 nextPos = do
   i <- get
-  modify next1OrdXXX
+  modify succ1
   return i
 
-applyCoercionAt :: (OrdXXX pos) => Tm pos -> pos -> Coercion -> Tm pos
-applyCoercionAt tm pos cc = CoercionTm (next2OrdXXX pos) cc tm
+applyCoercionAt :: (Ord2D pos) => Tm pos -> pos -> Coercion -> Tm pos
+applyCoercionAt tm pos cc = CoercionTm (succ2 pos) cc tm
 
-applySolution :: (OrdXXX pos) => Solution pos -> Tm pos -> Tm pos
+applySolution :: (Ord2D pos) => Solution pos -> Tm pos -> Tm pos
 applySolution sol (VarTm pos x) = sol & Map.lookup pos & maybe tm (applyCoercionAt tm pos)
   where
     tm = VarTm pos x

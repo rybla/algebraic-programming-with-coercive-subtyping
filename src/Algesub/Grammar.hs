@@ -64,6 +64,15 @@ data TyVar = TyVar Int
 instance Pretty TyVar where
   pPrint (TyVar i) = "?" <> pPrint i
 
+substituteDataParamTy :: TyVar -> Ty -> Ty
+substituteDataParamTy x (FAppTy delta alpha) = FAppTy delta (alpha & substituteDataParamTy x)
+substituteDataParamTy x (ArrTy alpha beta) = ArrTy (alpha & substituteDataParamTy x) (beta & substituteDataParamTy x)
+substituteDataParamTy x (AlgTy delta xi) = AlgTy delta (xi & substituteDataParamTy x)
+substituteDataParamTy _ (DatTy delta) = DatTy delta
+substituteDataParamTy _ (OmegaTy rho) = OmegaTy rho
+substituteDataParamTy _ (VarTy x) = VarTy x
+substituteDataParamTy x DataParamTy = VarTy x
+
 data Tm pos
   = -- | variable; x
     VarTm pos TmName
@@ -124,16 +133,16 @@ instance LensPos (Tm pos) pos where
 --
 
 -- | Defines signature functor for a datatype.
-data Data pos = Data [DataVariant pos]
+data Data = Data [DataVariant]
   deriving (Show, Eq, Ord)
 
-instance Pretty (Data pos) where
+instance Pretty Data where
   pPrint (Data vs) = "mu" <+> pPrint DataParamTy <+> "." <+> joinWith " | " (fmap pPrint vs)
 
-data DataVariant pos = DataVariant TmName [Ty]
+data DataVariant = DataVariant TmName [Ty]
   deriving (Show, Eq, Ord)
 
-instance Pretty (DataVariant pos) where
+instance Pretty DataVariant where
   pPrint (DataVariant c params) = pPrint c <+> joinWith " , " (fmap pPrint params)
 
 data Coercion
