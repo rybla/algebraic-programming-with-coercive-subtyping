@@ -42,6 +42,7 @@ nextPos = do
   modify next1OrdXXX
   return i
 
+applyCoercionAt :: (OrdXXX pos) => Tm pos -> pos -> Coercion -> Tm pos
 applyCoercionAt tm pos cc = CoercionTm (next2OrdXXX pos) cc tm
 
 applySolution :: (OrdXXX pos) => Solution pos -> Tm pos -> Tm pos
