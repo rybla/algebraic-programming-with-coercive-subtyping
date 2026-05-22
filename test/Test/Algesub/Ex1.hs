@@ -16,12 +16,16 @@ import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT, throw
 import Control.Monad.Reader (ReaderT (runReaderT))
 import Control.Monad.State (StateT (runStateT), evalStateT)
 import Control.Monad.Writer (MonadWriter (tell), WriterT (runWriterT))
+import Data.ByteString.Lazy.Internal qualified as BS
 import Data.Function ((&))
 import Data.Map qualified as Map
-import Test.Tasty (TestTree, testGroup)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Test.Tasty (TestTree, testGroup, withResource)
+import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 import Text.PrettyPrint (Doc, hang, nest, render, text, vcat, ($$), (<+>))
-import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
+import Text.PrettyPrint.HughesPJClass (Pretty (pPrint), prettyShow)
 import Utility (bullets)
 
 f1 = "f1" :: TmName
@@ -156,19 +160,37 @@ testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+>
   let a' = applySolution sol a
   a' @?= aSol
 
-testCase_checkAndSolve :: Tm a -> Ty -> Solution Pos -> TestTree
-testCase_checkAndSolve pre_a alpha sol = testCase (render $ "checkAndSolve" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
-  (a, _, sol') <- checkAndSolve pre_a alpha & runT
-  let a' = applySolution sol' a
-  unless (sol' == sol) . assertFailure . render $
-    hang "Found solution doesn't match expected solution" 4 . vcat $
-      [ pPrintMap "Found solution:" sol',
-        pPrintMap "Expected solution:" sol,
-        "Original term:" $$ nest 4 (pPrint a),
-        "Original term (show):" $$ nest 4 (text (show a)),
-        "Found solution term:" $$ nest 4 (pPrint a'),
-        "Found solution term (show):" $$ nest 4 (text (show a'))
-      ]
+testCase_checkAndSolve :: String -> Tm a -> Ty -> Solution Pos -> TestTree
+testCase_checkAndSolve name pre_a alpha sol =
+  withResource
+    ( do
+        (a, _, sol') <- checkAndSolve pre_a alpha & runT
+        let a' = applySolution sol' a
+            a'' = removeIdCoercions a'
+        return (a, sol', a', a'')
+    )
+    (const (return ()))
+    \getResource ->
+      testGroup name $
+        [ testCase "solution" do
+            (_a, sol', _a', _a'') <- getResource
+            unless (sol' == sol) . assertFailure . render $
+              hang "Found solution doesn't match expected solution" 4 . vcat $
+                [ pPrintMap "Found solution:" sol',
+                  pPrintMap "Expected solution:" sol
+                ],
+          goldenVsString "golden" ("golden/" <> name <> ".txt") do
+            (a, _sol', a', a'') <- getResource
+            return . BS.packChars $
+              unlines
+                [ "original                       : " <> prettyShow a,
+                  "with explicit coercions        : " <> prettyShow a',
+                  "with pruned explicit coercions : " <> prettyShow a''
+                ]
+                <> "\n"
+        ]
+
+-- goldenVsString _ _ _
 
 spec :: TestTree
 spec =
@@ -206,10 +228,12 @@ spec =
         ],
       testGroup "solve" $
         [ testCase_checkAndSolve
+            "x1"
             (var x1)
             (dat nat)
             (Map.fromList [([0], idData nat)]),
           testCase_checkAndSolve
+            "f1_x1"
             (app (var f1) (var x1))
             (dat nat)
             ( Map.fromList
