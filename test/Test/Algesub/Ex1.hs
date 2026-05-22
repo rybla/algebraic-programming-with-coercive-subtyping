@@ -69,12 +69,12 @@ spec =
         ],
       testGroup
         "solve"
-        [ testCase_checkAndSolve
+        [ testCase_solve
             "x1"
             (var x1)
             (dat nat)
             (Map.fromList [([0], idData nat)]),
-          testCase_checkAndSolve
+          testCase_solve
             "f1_x1"
             (app (var f1) (var x1))
             (dat nat)
@@ -84,7 +84,7 @@ spec =
                   ([2], idData nat)
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "x2"
             (var x2)
             (dat nat)
@@ -92,7 +92,7 @@ spec =
                 [ ([0], roll nat (idData nat))
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "f1_x2"
             (app (var f1) (var x2))
             (dat nat)
@@ -102,7 +102,7 @@ spec =
                   ([2], cov nat (idData nat))
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "x3"
             (var x3)
             (dat nat)
@@ -110,7 +110,7 @@ spec =
                 [ ([0], roll nat (roll nat (idData nat)))
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "f1_x3"
             (app (var f1) (var x3))
             (dat nat)
@@ -120,7 +120,7 @@ spec =
                   ([2], cov nat (cov nat (idData nat)))
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "zero"
             (con nat zero [])
             (dat nat)
@@ -128,7 +128,7 @@ spec =
                 [ ([0], roll nat (idData nat))
                 ]
             ),
-          testCase_checkAndSolve
+          testCase_solve
             "suc(zero)"
             (con nat suc [con nat zero []])
             (dat nat)
@@ -231,8 +231,8 @@ check pre_a ty = do
 
   return (a, env)
 
-checkAndSolve :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos, Solution Pos)
-checkAndSolve pre_a alpha = do
+solve :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos, Solution Pos)
+solve pre_a alpha = do
   (a, env) <- check pre_a alpha
   tell [hang "constraints:" 4 $ bullets (pPrint <$> env._constraints)]
 
@@ -272,11 +272,11 @@ testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+>
   let a' = applySolution sol a
   a' @?= aSol
 
-testCase_checkAndSolve :: String -> Tm a -> Ty -> Solution Pos -> TestTree
-testCase_checkAndSolve name pre_a alpha sol =
+testCase_solve :: String -> Tm a -> Ty -> Solution Pos -> TestTree
+testCase_solve name pre_a alpha sol =
   withResource
     ( do
-        (a, _, sol') <- checkAndSolve pre_a alpha & runT
+        (a, _, sol') <- solve pre_a alpha & runT
         let a' = applySolution sol' a
             a'' = removeIdCoercions a'
         return (a, sol', a', a'')
