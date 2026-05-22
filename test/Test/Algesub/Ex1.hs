@@ -26,17 +26,108 @@ import Text.PrettyPrint (Doc, hang, render, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint), prettyShow)
 import Utility (bullets)
 
-f1 = "f1" :: TmName
+--------------------------------------------------------------------------------
+-- Tests
+--------------------------------------------------------------------------------
 
-x1 = "x1" :: TmName
+spec :: TestTree
+spec =
+  testGroup "Ex1" $
+    [ testGroup "infer" $
+        [ testCase_infer
+            (lam "x" (dat nat) (var "x"))
+            (arr (dat nat) (dat nat))
+        ],
+      testGroup "applySolution" $
+        [ testCase_applySolution
+            (app (var f1) (var x1))
+            ( Map.fromList
+                [ ([0], idData nat)
+                ]
+            )
+            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
+          testCase_applySolution
+            (app (var f1) (var x1))
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (idData nat) (idData nat)),
+                  ([2], idData nat)
+                ]
+            )
+            ( CoercionTm
+                [0, 0]
+                (IdDataCoercion nat)
+                ( AppTm
+                    [0]
+                    (CoercionTm [0, 1] (SubArrCoercion (IdDataCoercion nat) (IdDataCoercion nat)) (VarTm [1] f1))
+                    (CoercionTm [0, 2] (IdDataCoercion nat) (VarTm [2] x1))
+                )
+            )
+        ],
+      testGroup "solve" $
+        [ testCase_checkAndSolve
+            "x1"
+            (var x1)
+            (dat nat)
+            (Map.fromList [([0], idData nat)]),
+          testCase_checkAndSolve
+            "f1_x1"
+            (app (var f1) (var x1))
+            (dat nat)
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (idData nat) (idData nat)),
+                  ([2], idData nat)
+                ]
+            ),
+          testCase_checkAndSolve
+            "x2"
+            (var x2)
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (idData nat))
+                ]
+            ),
+          testCase_checkAndSolve
+            "x3"
+            (var x3)
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (roll nat (idData nat)))
+                ]
+            ),
+          testCase_checkAndSolve
+            "zero"
+            (con nat zero [])
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (idData nat))
+                ]
+            ),
+          testCase_checkAndSolve
+            "suc(zero)"
+            (con nat suc [con nat zero []])
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (idData nat))
+                ]
+            )
+        ]
+    ]
 
-x2 = "x2" :: TmName
+--------------------------------------------------------------------------------
+-- Definitions
+--------------------------------------------------------------------------------
 
-x3 = "x3" :: TmName
-
-nat = "Nat" :: TyName
-
-bool = "Bool" :: TyName
+dataScope =
+  Map.fromList
+    [ ( nat,
+        Data
+          [ DataVariant zero [],
+            DataVariant suc [DataParamTy]
+          ]
+      )
+    ]
 
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Pos
 initialStcInferCtx =
@@ -46,7 +137,8 @@ initialStcInferCtx =
           (x1, dat nat),
           (x2, fapp nat (dat nat)),
           (x3, fapp nat (fapp nat (dat nat)))
-        ]
+        ],
+      _dataScope = dataScope
     }
 
 initialStcInferEnv :: SubtypeInferring.StcInferEnv pos
@@ -59,15 +151,7 @@ initialStcInferEnv =
 initialStcSolveCtx :: SubtypeSolving.StcSolveCtx Pos
 initialStcSolveCtx =
   SubtypeSolving.StcSolveCtx
-    { _dataScope =
-        [ ( nat,
-            Data
-              (TyVar 0)
-              [ DataVariant "zero" [],
-                DataVariant "suc" [VarTy (TyVar 0)]
-              ]
-          )
-        ],
+    { _dataScope = dataScope,
       _initialGas = FiniteGas 10
     }
 
@@ -192,81 +276,27 @@ testCase_checkAndSolve name pre_a alpha sol =
                 ]
         ]
 
--- goldenVsString _ _ _
+--------------------------------------------------------------------------------
+-- Syntax
+--------------------------------------------------------------------------------
 
-spec :: TestTree
-spec =
-  testGroup "Ex1" $
-    [ testGroup "infer" $
-        [ testCase_infer
-            (lam "x" (dat nat) (var "x"))
-            (arr (dat nat) (dat nat))
-        ],
-      testGroup "applySolution" $
-        [ testCase_applySolution
-            (app (var f1) (var x1))
-            ( Map.fromList
-                [ ([0], idData nat)
-                ]
-            )
-            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
-          testCase_applySolution
-            (app (var f1) (var x1))
-            ( Map.fromList
-                [ ([0], idData nat),
-                  ([1], subArr (idData nat) (idData nat)),
-                  ([2], idData nat)
-                ]
-            )
-            ( CoercionTm
-                [0, 0]
-                (IdDataCoercion nat)
-                ( AppTm
-                    [0]
-                    (CoercionTm [0, 1] (SubArrCoercion (IdDataCoercion nat) (IdDataCoercion nat)) (VarTm [1] f1))
-                    (CoercionTm [0, 2] (IdDataCoercion nat) (VarTm [2] x1))
-                )
-            )
-        ],
-      testGroup "solve" $
-        [ testCase_checkAndSolve
-            "x1"
-            (var x1)
-            (dat nat)
-            (Map.fromList [([0], idData nat)]),
-          testCase_checkAndSolve
-            "f1_x1"
-            (app (var f1) (var x1))
-            (dat nat)
-            ( Map.fromList
-                [ ([0], idData nat),
-                  ([1], subArr (idData nat) (idData nat)),
-                  ([2], idData nat)
-                ]
-            ),
-          testCase_checkAndSolve
-            "x2"
-            (var x2)
-            (dat nat)
-            ( Map.fromList
-                [ ([0], roll nat (idData nat))
-                ]
-            ),
-          testCase_checkAndSolve
-            "x3"
-            (var x3)
-            (dat nat)
-            ( Map.fromList
-                [ ([0], roll nat (roll nat (idData nat)))
-                ]
-            )
-            -- testCase_checkAndSolve
-            --   "omega1"
-            --   (let rho = _ in omega nat (dat nat) rho "f" "x" _ )
-            --   _
-            --   _
-        ]
-    ]
+-- Names
+
+f1 = "f1" :: TmName
+
+x1 = "x1" :: TmName
+
+x2 = "x2" :: TmName
+
+x3 = "x3" :: TmName
+
+zero = "zero" :: TmName
+
+suc = "suc" :: TmName
+
+nat = "Nat" :: TyName
+
+bool = "Bool" :: TyName
 
 -- Ty
 
@@ -294,7 +324,9 @@ omega delta xi rho f x b = OmegaTm () delta xi rho f x b
 
 let_ x alpha a b = LetTm () x alpha a b
 
-coercion cc a = CoercionTm () cc a
+coe cc a = CoercionTm () cc a
+
+con delta c args = ConTm () delta c args
 
 -- Coercion
 

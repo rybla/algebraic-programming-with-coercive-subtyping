@@ -21,6 +21,7 @@ import Control.Monad.Writer (MonadWriter, WriterT (runWriterT), tell)
 import Data.Either (partitionEithers)
 import Data.Foldable (foldlM)
 import Data.Function ((&))
+import Data.Map (Map)
 import Data.Map qualified as Map
 import ListT qualified
 import Text.PrettyPrint (hang, quotes, text, vcat, (<+>))
@@ -32,7 +33,7 @@ import Utility (bullets)
 --------------------------------------------------------------------------------
 
 data StcSolveCtx pos = StcSolveCtx
-  { _dataScope :: [(G.TyName, G.Data)],
+  { _dataScope :: Map G.TyName G.Data,
     _initialGas :: Cg.Gas
   }
 

@@ -1,0 +1,3 @@
+original                       : Nat.zero()
+with explicit coercions        : (roll @Nat (idData @Nat)) Nat.zero()
+with pruned explicit coercions : (roll @Nat (idData @Nat)) Nat.zero()
