@@ -1,0 +1,3 @@
+original                       : x3
+with explicit coercions        : (roll @Nat (roll @Nat (idData @Nat))) x3
+with pruned explicit coercions : (roll @Nat (roll @Nat (idData @Nat))) x3

@@ -19,12 +19,10 @@ import Control.Monad.Writer (MonadWriter (tell), WriterT (runWriterT))
 import Data.ByteString.Lazy.Internal qualified as BS
 import Data.Function ((&))
 import Data.Map qualified as Map
-import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Test.Tasty (TestTree, testGroup, withResource)
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
-import Text.PrettyPrint (Doc, hang, nest, render, text, vcat, ($$), (<+>))
+import Text.PrettyPrint (Doc, hang, render, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint), prettyShow)
 import Utility (bullets)
 
@@ -34,6 +32,8 @@ x1 = "x1" :: TmName
 
 x2 = "x2" :: TmName
 
+x3 = "x3" :: TmName
+
 nat = "Nat" :: TyName
 
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Pos
@@ -42,7 +42,8 @@ initialStcInferCtx =
     { _termScope =
         [ (f1, arr (dat nat) (dat nat)),
           (x1, dat nat),
-          (x2, fapp nat (dat nat))
+          (x2, fapp nat (dat nat)),
+          (x3, fapp nat (fapp nat (dat nat)))
         ]
     }
 
@@ -187,7 +188,6 @@ testCase_checkAndSolve name pre_a alpha sol =
                   "with explicit coercions        : " <> prettyShow a',
                   "with pruned explicit coercions : " <> prettyShow a''
                 ]
-                <> "\n"
         ]
 
 -- goldenVsString _ _ _
@@ -240,6 +240,22 @@ spec =
                 [ ([0], idData nat),
                   ([1], subArr (idData nat) (idData nat)),
                   ([2], idData nat)
+                ]
+            ),
+          testCase_checkAndSolve
+            "x2"
+            (var x2)
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (idData nat))
+                ]
+            ),
+          testCase_checkAndSolve
+            "x3"
+            (var x3)
+            (dat nat)
+            ( Map.fromList
+                [ ([0], roll nat (roll nat (idData nat)))
                 ]
             )
         ]
