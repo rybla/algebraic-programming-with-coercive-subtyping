@@ -20,7 +20,7 @@ import Data.Function ((&))
 import Data.Map qualified as Map
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
-import Text.PrettyPrint (Doc, hang, render, text, vcat, (<+>))
+import Text.PrettyPrint (Doc, hang, nest, render, text, vcat, ($$), (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 
@@ -150,28 +150,25 @@ testCase_infer pre_a alpha = testCase (render $ "infer" <+> pPrint pre_a <+> ":"
         "Expected type:" <+> pPrint alpha
       ]
 
-testCase_checkAndSolve :: Tm a -> Ty -> Solution Pos -> TestTree
-testCase_checkAndSolve pre_a alpha sol = testCase (render $ "checkAndSolve" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
-  (a, _, sol') <- checkAndSolve pre_a alpha & runT
-  let a' = applySolution sol a
-  unless (sol' == sol) . assertFailure . render $
-    hang "Found solution doesn't match expected solution" 4 . vcat $
-      [ pPrintMap "Found solution:" sol',
-        pPrintMap "Expected solution:" sol,
-        hang "Original term:" 4 $ pPrint a,
-        hang "Original term (show):" 4 $ text (show a),
-        hang "Expected solution term:" 4 $ pPrint a',
-        hang "Expected solution term (show):" 4 $ text (show a')
-      ]
-
 testCase_applySolution :: Tm () -> Solution Pos -> Tm Pos -> TestTree
 testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+> pPrint aPre) do
   a <- aPre & annotatePos & flip evalStateT [0]
   let a' = applySolution sol a
-  putStrLn . render $ "a    =" <+> text (show a)
-  putStrLn . render $ "a'   =" <+> text (show a')
-  putStrLn . render $ "aSol =" <+> text (show aSol)
   a' @?= aSol
+
+testCase_checkAndSolve :: Tm a -> Ty -> Solution Pos -> TestTree
+testCase_checkAndSolve pre_a alpha sol = testCase (render $ "checkAndSolve" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
+  (a, _, sol') <- checkAndSolve pre_a alpha & runT
+  let a' = applySolution sol' a
+  unless (sol' == sol) . assertFailure . render $
+    hang "Found solution doesn't match expected solution" 4 . vcat $
+      [ pPrintMap "Found solution:" sol',
+        pPrintMap "Expected solution:" sol,
+        "Original term:" $$ nest 4 (pPrint a),
+        "Original term (show):" $$ nest 4 (text (show a)),
+        "Found solution term:" $$ nest 4 (pPrint a'),
+        "Found solution term (show):" $$ nest 4 (text (show a'))
+      ]
 
 spec :: TestTree
 spec =
@@ -182,13 +179,13 @@ spec =
             (arr (dat nat) (dat nat))
         ],
       testGroup "applySolution" $
-        [ -- testCase_applySolution
-          --   (app (var f1) (var x1))
-          --   ( Map.fromList
-          --       [ ([0], idData nat)
-          --       ]
-          --   )
-          --   (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1)))
+        [ testCase_applySolution
+            (app (var f1) (var x1))
+            ( Map.fromList
+                [ ([0], idData nat)
+                ]
+            )
+            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
           testCase_applySolution
             (app (var f1) (var x1))
             ( Map.fromList
@@ -208,8 +205,19 @@ spec =
             )
         ],
       testGroup "solve" $
-        [ testCase_checkAndSolve (var x1) (dat nat) (Map.fromList [([0], idData nat)]),
-          testCase_checkAndSolve (app (var f1) (var x1)) (dat nat) (Map.fromList [([0], idData nat)])
+        [ testCase_checkAndSolve
+            (var x1)
+            (dat nat)
+            (Map.fromList [([0], idData nat)]),
+          testCase_checkAndSolve
+            (app (var f1) (var x1))
+            (dat nat)
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (idData nat) (idData nat)),
+                  ([2], idData nat)
+                ]
+            )
         ]
     ]
 

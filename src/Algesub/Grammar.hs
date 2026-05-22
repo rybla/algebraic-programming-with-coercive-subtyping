@@ -6,6 +6,8 @@
 module Algesub.Grammar where
 
 import Control.Lens (Lens', view)
+import Data.Function ((&))
+import Data.Functor ((<&>))
 import Data.Map (Map)
 import Data.String (IsString (fromString))
 import Text.PrettyPrint (hsep, parens, text, (<+>))
@@ -181,7 +183,17 @@ instance Pretty Coercion where
 isIdCoercion :: Coercion -> Bool
 isIdCoercion (IdDataCoercion _) = True
 isIdCoercion (IdOmegaCoercion _) = True
+isIdCoercion (SubArrCoercion ccX ccY) = isIdCoercion ccX && isIdCoercion ccY
 isIdCoercion _ = False
+
+removeIdCoercions :: Tm pos -> Tm pos
+removeIdCoercions (VarTm pos x) = VarTm pos x
+removeIdCoercions (ConTm pos c args) = ConTm pos c (args <&> removeIdCoercions)
+removeIdCoercions (LamTm pos x alpha b) = LamTm pos x alpha (b & removeIdCoercions)
+removeIdCoercions (AppTm pos f a) = AppTm pos (f & removeIdCoercions) (a & removeIdCoercions)
+removeIdCoercions (OmegaTm pos delta xi rho f x b) = OmegaTm pos delta xi rho f x (b & removeIdCoercions)
+removeIdCoercions (LetTm pos x alpha a b) = LetTm pos x alpha (a & removeIdCoercions) (b & removeIdCoercions)
+removeIdCoercions (CoercionTm pos cc a) = (if isIdCoercion cc then id else CoercionTm pos cc) (a & removeIdCoercions)
 
 -- | From a coercion to its domain and codomain.
 fromCoercionToArrow :: Coercion -> (Ty, Ty)
