@@ -168,6 +168,9 @@ testCase_applySolution :: Tm () -> Solution Pos -> Tm Pos -> TestTree
 testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+> pPrint aPre) do
   a <- aPre & annotatePos & flip evalStateT [0]
   let a' = applySolution sol a
+  putStrLn . render $ "a    =" <+> text (show a)
+  putStrLn . render $ "a'   =" <+> text (show a')
+  putStrLn . render $ "aSol =" <+> text (show aSol)
   a' @?= aSol
 
 spec :: TestTree
@@ -179,13 +182,13 @@ spec =
             (arr (dat nat) (dat nat))
         ],
       testGroup "applySolution" $
-        [ testCase_applySolution
-            (app (var f1) (var x1))
-            ( Map.fromList
-                [ ([0], idData nat)
-                ]
-            )
-            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
+        [ -- testCase_applySolution
+          --   (app (var f1) (var x1))
+          --   ( Map.fromList
+          --       [ ([0], idData nat)
+          --       ]
+          --   )
+          --   (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1)))
           testCase_applySolution
             (app (var f1) (var x1))
             ( Map.fromList

@@ -87,6 +87,8 @@ tests:
       - -threaded
       - -rtsopts
       - -with-rtsopts=-N
+    tests-arguments:
+      - --num-threads=1
     dependencies:
       - algebraic-programming-with-coercive-subtyping
       - filepath
