@@ -51,7 +51,7 @@ inferVar x =
 
 infer :: (Monad m) => Tm pos -> TcT pos m Ty
 infer (VarTm _ x) = inferVar x
-infer (ConTm _ c args) = undefined -- TODO: lookup datatype and this constructor to get input and output types of constructor
+infer (ConTm _ delta c args) = undefined -- TODO: lookup datatype and this constructor to get input and output types of constructor
 infer (LamTm _ x alpha b) = do
   beta <-
     locally termScope ((x, alpha) :) $

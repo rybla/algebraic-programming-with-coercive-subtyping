@@ -29,7 +29,7 @@ class AnnotatePos f where
 
 instance AnnotatePos Tm where
   annotatePos (VarTm _ x) = VarTm <$> nextPos <*> return x
-  annotatePos (ConTm _ c args) = ConTm <$> nextPos <*> return c <*> (annotatePos `traverse` args)
+  annotatePos (ConTm _ delta c args) = ConTm <$> nextPos <*> return delta <*> return c <*> (annotatePos `traverse` args)
   annotatePos (LamTm _ x alpha b) = LamTm <$> nextPos <*> return x <*> return alpha <*> annotatePos b
   annotatePos (AppTm _ f a) = AppTm <$> nextPos <*> annotatePos f <*> annotatePos a
   annotatePos (OmegaTm _ delta xi rho f x b) = OmegaTm <$> nextPos <*> return delta <*> return xi <*> return rho <*> return f <*> return x <*> annotatePos b
@@ -49,9 +49,9 @@ applySolution :: (OrdXXX pos) => Solution pos -> Tm pos -> Tm pos
 applySolution sol (VarTm pos x) = sol & Map.lookup pos & maybe tm (applyCoercionAt tm pos)
   where
     tm = VarTm pos x
-applySolution sol (ConTm pos c args) = sol & Map.lookup pos & maybe tm (applyCoercionAt tm pos)
+applySolution sol (ConTm pos delta c args) = sol & Map.lookup pos & maybe tm (applyCoercionAt tm pos)
   where
-    tm = ConTm pos c (args <&> applySolution sol)
+    tm = ConTm pos delta c (args <&> applySolution sol)
 applySolution sol (LamTm pos x alpha b) = sol & Map.lookup pos & maybe tm (applyCoercionAt tm pos)
   where
     tm = LamTm pos x alpha (b & applySolution sol)

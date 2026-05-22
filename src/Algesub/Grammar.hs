@@ -67,8 +67,8 @@ instance Pretty TyVar where
 data Tm pos
   = -- | variable; x
     VarTm pos TmName
-  | -- | constructor; c(...)
-    ConTm pos TyName [Tm pos]
+  | -- | constructor; delta.c(...)
+    ConTm pos TyName TmName [Tm pos]
   | -- | lambda; fun (x : A) -> b
     LamTm pos TmName Ty (Tm pos)
   | -- | application; (f) a
@@ -102,7 +102,7 @@ deriving instance Functor Tm
 
 instance Pretty (Tm pos) where
   pPrint (VarTm _ x) = pPrint x
-  pPrint (ConTm _ c args) = pPrint c <> parens (hsep $ fmap (<> ",") $ fmap pPrint args)
+  pPrint (ConTm _ delta c args) = (pPrint delta <> "." <> pPrint c) <> parens (hsep $ fmap (<> ",") $ fmap pPrint args)
   pPrint (LamTm _ x alpha b) = parens ("λ" <+> pPrint x <+> ":" <+> pPrint alpha <+> "." <+> pPrint b)
   pPrint (AppTm _ f a) = parens $ pPrint f <+> pPrint a
   pPrint (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pPrint f <+> ":" <+> pPrint (ArrTy (OmegaTy rho) xi)) <+> parens (pPrint x <+> ":" <+> pPrint (FAppTy delta (OmegaTy rho))) <+> "in" <+> pPrint b)
@@ -111,7 +111,7 @@ instance Pretty (Tm pos) where
 
 instance LensPos (Tm pos) pos where
   atPos ff (VarTm p x) = (\p' -> VarTm p' x) <$> ff p
-  atPos ff (ConTm p c args) = (\p' -> ConTm p' c args) <$> ff p
+  atPos ff (ConTm p delta c args) = (\p' -> ConTm p' delta c args) <$> ff p
   atPos ff (LamTm p x alpha b) = (\p' -> LamTm p' x alpha b) <$> ff p
   atPos ff (AppTm p f a) = (\p' -> AppTm p' f a) <$> ff p
   atPos ff (OmegaTm p delta xi rho f x b) = (\p' -> OmegaTm p' delta xi rho f x b) <$> ff p
@@ -192,7 +192,7 @@ isIdCoercion _ = False
 
 removeIdCoercions :: Tm pos -> Tm pos
 removeIdCoercions (VarTm pos x) = VarTm pos x
-removeIdCoercions (ConTm pos c args) = ConTm pos c (args <&> removeIdCoercions)
+removeIdCoercions (ConTm pos delta c args) = ConTm pos delta c (args <&> removeIdCoercions)
 removeIdCoercions (LamTm pos x alpha b) = LamTm pos x alpha (b & removeIdCoercions)
 removeIdCoercions (AppTm pos f a) = AppTm pos (f & removeIdCoercions) (a & removeIdCoercions)
 removeIdCoercions (OmegaTm pos delta xi rho f x b) = OmegaTm pos delta xi rho f x (b & removeIdCoercions)
