@@ -115,7 +115,7 @@ substituteTyVar a x alpha = do
       sigma . at x .= Just alpha
     Just alpha' -> unifyTy a alpha alpha'
 
--- | Unifies two types, or throws if they fail to unify. Ignores positions.
+-- | Unifies two types, or throws if they fail to unify.
 unifyTy :: (Monad m) => Tm pos -> Ty -> Ty -> TcT pos m ()
 unifyTy a (VarTy x) alpha = do
   substituteTyVar a x alpha
