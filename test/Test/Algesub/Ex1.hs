@@ -185,7 +185,24 @@ spec =
                 [ ([0], idData nat)
                 ]
             )
-            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1)))
+            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
+          testCase_applySolution
+            (app (var f1) (var x1))
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (idData nat) (idData nat)),
+                  ([2], idData nat)
+                ]
+            )
+            ( CoercionTm
+                [0, 0]
+                (IdDataCoercion nat)
+                ( AppTm
+                    [0]
+                    (CoercionTm [0, 1] (SubArrCoercion (IdDataCoercion nat) (IdDataCoercion nat)) (VarTm [1] f1))
+                    (CoercionTm [0, 2] (IdDataCoercion nat) (VarTm [2] x1))
+                )
+            )
         ],
       testGroup "solve" $
         [ testCase_checkAndSolve (var x1) (dat nat) (Map.fromList [([0], idData nat)]),
@@ -230,6 +247,8 @@ roll delta cc = RollCoercion delta cc
 unroll delta cc = UnrollCoercion delta cc
 
 cov delta cc = CovariantCoercion delta cc
+
+subArr ccX ccY = SubArrCoercion ccX ccY
 
 idData delta = IdDataCoercion delta
 
