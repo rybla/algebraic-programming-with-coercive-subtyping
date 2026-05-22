@@ -54,6 +54,7 @@ instance IsoExpr G.Ty where
   toExpr (G.AlgTy delta alpha) = AlgTy (toExpr delta) (toExpr alpha)
   toExpr (G.DatTy delta) = DatTy (toExpr delta)
   toExpr (G.OmegaTy o) = OmegaTy (toExpr o)
+  toExpr G.DataParamTy = error "DataParamTy should be sent to the solver"
   toExpr (G.VarTy x) = toExpr x
 
   fromExpr (FAppTy delta alpha) = G.FAppTy <$> fromExpr delta <*> fromExpr alpha

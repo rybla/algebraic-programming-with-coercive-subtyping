@@ -10,6 +10,8 @@ import Control.Lens (Lens', view)
 import Data.Function ((&))
 import Data.Functor ((<&>))
 import Data.Map (Map)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.String (IsString (fromString))
 import Text.PrettyPrint (hsep, parens, text, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
@@ -63,6 +65,15 @@ data TyVar = TyVar Int
 
 instance Pretty TyVar where
   pPrint (TyVar i) = "?" <> pPrint i
+
+collectTyVars :: Ty -> Set TyVar
+collectTyVars (FAppTy _ alpha) = alpha & collectTyVars
+collectTyVars (ArrTy alpha beta) = Set.unions [alpha & collectTyVars, beta & collectTyVars]
+collectTyVars (AlgTy _ xi) = xi & collectTyVars
+collectTyVars (DatTy _) = Set.empty
+collectTyVars (OmegaTy _) = Set.empty
+collectTyVars (VarTy x) = Set.singleton x
+collectTyVars DataParamTy = Set.empty
 
 substituteDataParamTy :: TyVar -> Ty -> Ty
 substituteDataParamTy x (FAppTy delta alpha) = FAppTy delta (alpha & substituteDataParamTy x)
@@ -222,10 +233,10 @@ fromCoercionToArrow (CovCoercion delta c) = (FAppTy delta xi, FAppTy delta yi)
     (xi, yi) = fromCoercionToArrow c
 fromCoercionToArrow (IdDataCoercion delta) = (DatTy delta, DatTy delta)
 fromCoercionToArrow (IdOmegaCoercion delta) = (OmegaTy delta, OmegaTy delta)
-fromCoercionToArrow (SubArrCoercion ccX ccY) = (xi', yi')
+fromCoercionToArrow (SubArrCoercion ccX ccY) = (ArrTy xi yi', ArrTy xi' yi)
   where
-    (xi', _xi) = fromCoercionToArrow ccX
-    (_yi, yi') = fromCoercionToArrow ccY
+    (xi', yi) = fromCoercionToArrow ccX
+    (xi, yi') = fromCoercionToArrow ccY
 
 data TyName = TyName String
   deriving (Show, Eq, Ord)
@@ -235,9 +246,6 @@ instance Pretty TyName where
 
 instance IsString TyName where
   fromString = TyName
-
-matchTyName :: TyName -> TyName -> Bool
-matchTyName (TyName s1) (TyName s2) = s1 == s2
 
 data TmName = TmName String
   deriving (Show, Eq, Ord)

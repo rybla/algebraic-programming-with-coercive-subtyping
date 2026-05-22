@@ -9,6 +9,7 @@ import Algesub.Grammar
 import Algesub.Pos
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Algesub.SubtypeSolving qualified as SubtypeSolving
+import Algesub.Typechecking qualified as Typechecking
 import Algesub.Utility (pPrintMap)
 import Chronolog.Engine (Gas (FiniteGas))
 import Control.Monad (unless)
@@ -22,7 +23,7 @@ import Data.Map qualified as Map
 import Test.Tasty (TestTree, testGroup, withResource)
 import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
-import Text.PrettyPrint (Doc, hang, render, vcat, (<+>))
+import Text.PrettyPrint (Doc, hang, render, text, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint), prettyShow)
 import Utility (bullets)
 
@@ -35,14 +36,16 @@ spec =
   testGroup
     "Ex1"
     [ testGroup
-        "infer"
-        [ testCase_infer
+        "subtypeInfer"
+        [ testCase_subtypeInfer
+            "id"
             (lam "x" (dat nat) (var "x"))
             (arr (dat nat) (dat nat))
         ],
       testGroup
         "applySolution"
         [ testCase_applySolution
+            "f1_x1"
             (app (var f1) (var x1))
             ( Map.fromList
                 [ ([0], idData nat)
@@ -50,6 +53,7 @@ spec =
             )
             (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1))),
           testCase_applySolution
+            "f1_x1"
             (app (var f1) (var x1))
             ( Map.fromList
                 [ ([0], idData nat),
@@ -68,13 +72,13 @@ spec =
             )
         ],
       testGroup
-        "solve"
-        [ testCase_solve
+        "subtypeSolve"
+        [ testCase_subtypeSolve
             "x1"
             (var x1)
             (dat nat)
             (Map.fromList [([0], idData nat)]),
-          testCase_solve
+          testCase_subtypeSolve
             "f1_x1"
             (app (var f1) (var x1))
             (dat nat)
@@ -84,7 +88,7 @@ spec =
                   ([2], idData nat)
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "x2"
             (var x2)
             (dat nat)
@@ -92,7 +96,7 @@ spec =
                 [ ([0], roll nat (idData nat))
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "f1_x2"
             (app (var f1) (var x2))
             (dat nat)
@@ -102,7 +106,7 @@ spec =
                   ([2], cov nat (idData nat))
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "x3"
             (var x3)
             (dat nat)
@@ -110,7 +114,7 @@ spec =
                 [ ([0], roll nat (roll nat (idData nat)))
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "f1_x3"
             (app (var f1) (var x3))
             (dat nat)
@@ -120,7 +124,7 @@ spec =
                   ([2], cov nat (cov nat (idData nat)))
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "zero"
             (con nat zero [])
             (dat nat)
@@ -128,7 +132,7 @@ spec =
                 [ ([0], roll nat (idData nat))
                 ]
             ),
-          testCase_solve
+          testCase_subtypeSolve
             "suc(zero)"
             (con nat suc [con nat zero []])
             (dat nat)
@@ -137,6 +141,40 @@ spec =
                   ([1], cov nat (idData nat))
                 ]
             )
+        ],
+      testGroup "subtypeSolveAndTypeCheck" $
+        [ testCase_subtypeSolveAndTypeCheck
+            "x1"
+            (var x1)
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "f1_x1"
+            (app (var f1) (var x1))
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "x2"
+            (var x2)
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "f1_x2"
+            (app (var f1) (var x2))
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "x3"
+            (var x3)
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "f1_x3"
+            (app (var f1) (var x3))
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "zero"
+            (con nat zero [])
+            (dat nat),
+          testCase_subtypeSolveAndTypeCheck
+            "suc(zero)"
+            (con nat suc [con nat zero []])
+            (dat nat)
         ]
     ]
 
@@ -154,15 +192,17 @@ dataScope =
       )
     ]
 
+termScope =
+  [ (f1, arr (dat nat) (dat nat)),
+    (x1, dat nat),
+    (x2, fapp nat (dat nat)),
+    (x3, fapp nat (fapp nat (dat nat)))
+  ]
+
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Pos
 initialStcInferCtx =
   SubtypeInferring.StcInferCtx
-    { _termScope =
-        [ (f1, arr (dat nat) (dat nat)),
-          (x1, dat nat),
-          (x2, fapp nat (dat nat)),
-          (x3, fapp nat (fapp nat (dat nat)))
-        ],
+    { _termScope = termScope,
       _dataScope = dataScope
     }
 
@@ -201,9 +241,9 @@ runT m =
             ]
     (Right a, _logs) -> return a
 
-infer :: (Monad m) => Tm a -> T m (Ty, SubtypeInferring.StcInferEnv Pos)
-infer pre_a = do
-  a <- pre_a & annotatePos & flip evalStateT [0]
+subtypeInfer :: (Monad m) => Tm a -> T m (Ty, SubtypeInferring.StcInferEnv Pos)
+subtypeInfer aPre = do
+  a <- aPre & annotatePos & flip evalStateT [0]
   tyResult <-
     SubtypeInferring.infer a
       & flip runReaderT initialStcInferCtx
@@ -216,9 +256,9 @@ infer pre_a = do
 
   return (ty, env)
 
-check :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos)
-check pre_a ty = do
-  a <- pre_a & annotatePos & flip evalStateT initialPos
+subtypeCheck :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos)
+subtypeCheck aPre ty = do
+  a <- aPre & annotatePos & flip evalStateT initialPos
   tyResult <-
     SubtypeInferring.check ty a
       & flip runReaderT initialStcInferCtx
@@ -231,9 +271,9 @@ check pre_a ty = do
 
   return (a, env)
 
-solve :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos, Solution Pos)
-solve pre_a alpha = do
-  (a, env) <- check pre_a alpha
+subtypeSolve :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos, Solution Pos)
+subtypeSolve aPre alpha = do
+  (a, env) <- subtypeCheck aPre alpha
   tell [hang "constraints:" 4 $ bullets (pPrint <$> env._constraints)]
 
   result <-
@@ -257,48 +297,97 @@ solve pre_a alpha = do
 
   return (a, env, solution)
 
-testCase_infer :: Tm a -> Ty -> TestTree
-testCase_infer pre_a alpha = testCase (render $ "infer" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
-  (alpha', _env) <- infer pre_a & runT
-  unless (alpha' == alpha) . assertFailure . render $
+testCase_subtypeInfer :: String -> Tm a -> Ty -> TestTree
+testCase_subtypeInfer name aPre alpha = testCase name do
+  (alphaSolved, _env) <- subtypeInfer aPre & runT
+  unless (alphaSolved == alpha) . assertFailure . render $
     hang "Inferred type does not match expected type" 4 . vcat $
-      [ "Inferred type:" <+> pPrint alpha',
+      [ "Inferred type:" <+> pPrint alphaSolved,
         "Expected type:" <+> pPrint alpha
       ]
 
-testCase_applySolution :: Tm () -> Solution Pos -> Tm Pos -> TestTree
-testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+> pPrint aPre) do
+testCase_applySolution :: String -> Tm () -> Solution Pos -> Tm Pos -> TestTree
+testCase_applySolution name aPre sol aSol = testCase name do
   a <- aPre & annotatePos & flip evalStateT [0]
-  let a' = applySolution sol a
-  a' @?= aSol
+  let aSolved = applySolution sol a
+  aSolved @?= aSol
 
-testCase_solve :: String -> Tm a -> Ty -> Solution Pos -> TestTree
-testCase_solve name pre_a alpha sol =
+testCase_subtypeSolve :: String -> Tm a -> Ty -> Solution Pos -> TestTree
+testCase_subtypeSolve name aPre alpha solExpected =
   withResource
     ( do
-        (a, _, sol') <- solve pre_a alpha & runT
-        let a' = applySolution sol' a
-            a'' = removeIdCoercions a'
-        return (a, sol', a', a'')
+        (a, _, solActual) <- subtypeSolve aPre alpha & runT
+        let aSolved = applySolution solActual a
+            aSolvedPruned = removeIdCoercions aSolved
+        return (a, solActual, aSolved, aSolvedPruned)
     )
     (const (return ()))
     \getResource ->
       testGroup
         name
         [ testCase "solution" do
-            (_a, sol', _a', _a'') <- getResource
-            unless (sol' == sol) . assertFailure . render $
+            (_a, solActual, _aSolved, _aSolvedPruned) <- getResource
+            unless (solActual == solExpected) . assertFailure . render $
               hang "Found solution doesn't match expected solution" 4 . vcat $
-                [ pPrintMap "Found solution:" sol',
-                  pPrintMap "Expected solution:" sol
+                [ pPrintMap "Found solution:" solActual,
+                  pPrintMap "Expected solution:" solExpected
                 ],
-          goldenVsString "golden" ("golden/" <> name <> ".txt") do
-            (a, _sol', a', a'') <- getResource
+          goldenVsString "golden" ("golden/subtypeSolve/" <> name <> ".txt") do
+            (a, _solActual, aSolved, aSolvedPruned) <- getResource
             return . BS.packChars $
               unlines
                 [ "original                       : " <> prettyShow a,
-                  "with explicit coercions        : " <> prettyShow a',
-                  "with pruned explicit coercions : " <> prettyShow a''
+                  "with explicit coercions        : " <> prettyShow aSolved,
+                  "with pruned explicit coercions : " <> prettyShow aSolvedPruned
+                ]
+        ]
+
+testCase_subtypeSolveAndTypeCheck :: String -> Tm a -> Ty -> TestTree
+testCase_subtypeSolveAndTypeCheck name aPre alpha =
+  withResource
+    ( do
+        (a, _, sol) <- subtypeSolve aPre alpha & runT
+        let aSolved = applySolution sol a
+            aSolvedPruned = removeIdCoercions aSolved
+        return (a, sol, aSolved, aSolvedPruned)
+    )
+    (const (return ()))
+    \getResource ->
+      testGroup
+        name
+        [ testCase "solution" do
+            (_a, _sol, _aSolved, aSolvedPruned) <- getResource
+            result <-
+              Typechecking.check alpha aSolvedPruned
+                & flip
+                  runReaderT
+                  Typechecking.TcCtx
+                    { _termScope = termScope,
+                      _dataScope = dataScope
+                    }
+                & flip
+                  evalStateT
+                  Typechecking.TcEnv
+                    { _sigma = Map.empty,
+                      -- TODO: is this necessary? or should i count how many type vars are in `a` or something??
+                      _tyVarCount = 1000
+                    }
+                & runExceptT
+            case result of
+              Left err ->
+                assertFailure . render $
+                  hang "Typechecking error:" 4 . vcat $
+                    [ pPrint err,
+                      text $ show err
+                    ]
+              Right () -> return (),
+          goldenVsString "golden" ("golden/subtypeSolveAndTypeCheck/" <> name <> ".txt") do
+            (a, _sol, aSolved, aSolvedPruned) <- getResource
+            return . BS.packChars $
+              unlines
+                [ "original                       : " <> prettyShow a,
+                  "with explicit coercions        : " <> prettyShow aSolved,
+                  "with pruned explicit coercions : " <> prettyShow aSolvedPruned
                 ]
         ]
 

@@ -1,0 +1,3 @@
+original                       : (f1 x1)
+with explicit coercions        : (idData @Nat) ((subArr (idData @Nat) (idData @Nat)) f1 (idData @Nat) x1)
+with pruned explicit coercions : (f1 x1)
