@@ -119,6 +119,8 @@ substituteTyVar a x alpha = do
 unifyTy :: (Monad m) => Tm pos -> Ty -> Ty -> TcT pos m ()
 unifyTy a (VarTy x) alpha = do
   substituteTyVar a x alpha
+unifyTy a alpha (VarTy x) = do
+  substituteTyVar a x alpha
 unifyTy a t@(FAppTy delta alpha) t'@(FAppTy delta' alpha') = do
   unless (delta == delta') $ throwError $ MaltypedTcErr t t' a
   unifyTy a alpha alpha'
