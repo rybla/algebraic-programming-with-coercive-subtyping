@@ -206,10 +206,15 @@ mkRules = do
         (Subtype (IdOmegaCoercion "D") (OmegaTy "R") (OmegaTy "R"))
         id,
       AsCg.mkRule
-        ("Arr" & Cg.RuleName)
+        ("SubArr" & Cg.RuleName)
         [ Subtype "ccX" "X'" "X" & AsCg.mkHyp,
           Subtype "ccY" "Y" "Y'" & AsCg.mkHyp
         ]
         (Subtype (SubArrCoercion "ccX" "ccY") (ArrTy "X" "Y") (ArrTy "X'" "Y'"))
+        id,
+      AsCg.mkRule
+        ("Cov" & Cg.RuleName)
+        [Subtype "cc" "X" "Y" & AsCg.mkHyp]
+        (Subtype (CovCoercion "D" "cc") (FAppTy "D" "X") (FAppTy "D" "Y"))
         id
     ]

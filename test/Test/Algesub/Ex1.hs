@@ -32,13 +32,16 @@ import Utility (bullets)
 
 spec :: TestTree
 spec =
-  testGroup "Ex1" $
-    [ testGroup "infer" $
+  testGroup
+    "Ex1"
+    [ testGroup
+        "infer"
         [ testCase_infer
             (lam "x" (dat nat) (var "x"))
             (arr (dat nat) (dat nat))
         ],
-      testGroup "applySolution" $
+      testGroup
+        "applySolution"
         [ testCase_applySolution
             (app (var f1) (var x1))
             ( Map.fromList
@@ -64,7 +67,8 @@ spec =
                 )
             )
         ],
-      testGroup "solve" $
+      testGroup
+        "solve"
         [ testCase_checkAndSolve
             "x1"
             (var x1)
@@ -89,11 +93,31 @@ spec =
                 ]
             ),
           testCase_checkAndSolve
+            "f1_x2"
+            (app (var f1) (var x2))
+            (dat nat)
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (roll nat (idData nat)) (idData nat)),
+                  ([2], cov nat (idData nat))
+                ]
+            ),
+          testCase_checkAndSolve
             "x3"
             (var x3)
             (dat nat)
             ( Map.fromList
                 [ ([0], roll nat (roll nat (idData nat)))
+                ]
+            ),
+          testCase_checkAndSolve
+            "f1_x3"
+            (app (var f1) (var x3))
+            (dat nat)
+            ( Map.fromList
+                [ ([0], idData nat),
+                  ([1], subArr (roll nat (roll nat (idData nat))) (idData nat)),
+                  ([2], cov nat (cov nat (idData nat)))
                 ]
             ),
           testCase_checkAndSolve
@@ -109,7 +133,8 @@ spec =
             (con nat suc [con nat zero []])
             (dat nat)
             ( Map.fromList
-                [ ([0], roll nat (idData nat))
+                [ ([0], roll nat (roll nat (idData nat))),
+                  ([1], cov nat (idData nat))
                 ]
             )
         ]
@@ -152,7 +177,7 @@ initialStcSolveCtx :: SubtypeSolving.StcSolveCtx Pos
 initialStcSolveCtx =
   SubtypeSolving.StcSolveCtx
     { _dataScope = dataScope,
-      _initialGas = FiniteGas 10
+      _initialGas = FiniteGas 50
     }
 
 initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Pos
@@ -172,7 +197,7 @@ runT m =
         hang "Error" 4 $
           vcat
             [ hang "Logs:" 4 $ vcat $ fmap (<> "\n") logs,
-              hang "Error:" 4 $ err
+              hang "Error:" 4 err
             ]
     (Right a, _logs) -> return a
 
@@ -219,7 +244,7 @@ checkAndSolve pre_a alpha = do
       & runWriterT
 
   solution <- case result of
-    (Left err, msgs) -> do
+    (Left err, msgs) ->
       throwError $
         vcat
           [ "Failed to solve constraints:",
@@ -258,7 +283,8 @@ testCase_checkAndSolve name pre_a alpha sol =
     )
     (const (return ()))
     \getResource ->
-      testGroup name $
+      testGroup
+        name
         [ testCase "solution" do
             (_a, sol', _a', _a'') <- getResource
             unless (sol' == sol) . assertFailure . render $
@@ -300,46 +326,46 @@ bool = "Bool" :: TyName
 
 -- Ty
 
-fapp f alpha = FAppTy f alpha
+fapp = FAppTy
 
-arr alpha beta = ArrTy alpha beta
+arr = ArrTy
 
-alg delta xi = AlgTy delta xi
+alg = AlgTy
 
-dat delta = DatTy delta
+dat = DatTy
 
-omegaTy rho = OmegaTy rho
+omegaTy = OmegaTy
 
 varTy x = VarTy (TyVar x)
 
 -- Tm
 
-var x = VarTm () x
+var = VarTm ()
 
-lam x alpha b = LamTm () x alpha b
+lam = LamTm ()
 
-app f a = AppTm () f a
+app = AppTm ()
 
-omega delta xi rho f x b = OmegaTm () delta xi rho f x b
+omega = OmegaTm ()
 
-let_ x alpha a b = LetTm () x alpha a b
+let_ = LetTm ()
 
-coe cc a = CoercionTm () cc a
+coe = CoercionTm ()
 
-con delta c args = ConTm () delta c args
+con = ConTm ()
 
 -- Coercion
 
-cata delta xi = CataCoercion delta xi
+cata = CataCoercion
 
-roll delta cc = RollCoercion delta cc
+roll = RollCoercion
 
-unroll delta cc = UnrollCoercion delta cc
+unroll = UnrollCoercion
 
-cov delta cc = CovCoercion delta cc
+cov = CovCoercion
 
-subArr ccX ccY = SubArrCoercion ccX ccY
+subArr = SubArrCoercion
 
-idData delta = IdDataCoercion delta
+idData = IdDataCoercion
 
-idOmega rho = IdOmegaCoercion rho
+idOmega = IdOmegaCoercion

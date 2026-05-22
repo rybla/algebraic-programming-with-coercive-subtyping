@@ -1,0 +1,3 @@
+original                       : Nat.suc(Nat.zero(),)
+with explicit coercions        : (roll @Nat (roll @Nat (idData @Nat))) Nat.suc((cov @Nat (idData @Nat)) Nat.zero(),)
+with pruned explicit coercions : (roll @Nat (roll @Nat (idData @Nat))) Nat.suc((cov @Nat (idData @Nat)) Nat.zero(),)
