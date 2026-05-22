@@ -108,8 +108,8 @@ pattern RollCoercion delta cc = "RollCoercion" :% [delta, cc]
 pattern UnrollCoercion :: Expr -> Expr -> Expr
 pattern UnrollCoercion delta cc = "UnrollCoercion" :% [delta, cc]
 
-pattern CovariantCoercion :: Expr -> Expr -> Expr
-pattern CovariantCoercion delta c = "CovariantCoercion" :% [delta, c]
+pattern CovCoercion :: Expr -> Expr -> Expr
+pattern CovCoercion delta c = "CovCoercion" :% [delta, c]
 
 pattern IdDataCoercion :: Expr -> Expr
 pattern IdDataCoercion delta = "IdDataCoercion" :% [delta]
@@ -124,7 +124,7 @@ instance IsoExpr G.Coercion where
   toExpr (G.CataCoercion delta xi) = CataCoercion (toExpr delta) (toExpr xi)
   toExpr (G.RollCoercion delta cc) = RollCoercion (toExpr delta) (toExpr cc)
   toExpr (G.UnrollCoercion delta cc) = UnrollCoercion (toExpr delta) (toExpr cc)
-  toExpr (G.CovariantCoercion delta c) = CovariantCoercion (toExpr delta) (toExpr c)
+  toExpr (G.CovCoercion delta c) = CovCoercion (toExpr delta) (toExpr c)
   toExpr (G.IdDataCoercion delta) = IdDataCoercion (toExpr delta)
   toExpr (G.IdOmegaCoercion rho) = IdOmegaCoercion (toExpr rho)
   toExpr (G.SubArrCoercion ccX ccY) = SubArrCoercion (toExpr ccX) (toExpr ccY)
@@ -132,7 +132,7 @@ instance IsoExpr G.Coercion where
   fromExpr (CataCoercion delta xi) = G.CataCoercion <$> fromExpr delta <*> fromExpr xi
   fromExpr (RollCoercion delta cc) = G.RollCoercion <$> fromExpr delta <*> fromExpr cc
   fromExpr (UnrollCoercion delta cc) = G.UnrollCoercion <$> fromExpr delta <*> fromExpr cc
-  fromExpr (CovariantCoercion delta c) = G.CovariantCoercion <$> fromExpr delta <*> fromExpr c
+  fromExpr (CovCoercion delta c) = G.CovCoercion <$> fromExpr delta <*> fromExpr c
   fromExpr (IdDataCoercion delta) = G.IdDataCoercion <$> fromExpr delta
   fromExpr (IdOmegaCoercion rho) = G.IdOmegaCoercion <$> fromExpr rho
   fromExpr (SubArrCoercion ccX ccY) = G.SubArrCoercion <$> fromExpr ccX <*> fromExpr ccY

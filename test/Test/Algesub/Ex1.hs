@@ -36,6 +36,8 @@ x3 = "x3" :: TmName
 
 nat = "Nat" :: TyName
 
+bool = "Bool" :: TyName
+
 initialStcInferCtx :: SubtypeInferring.StcInferCtx Pos
 initialStcInferCtx =
   SubtypeInferring.StcInferCtx
@@ -258,6 +260,11 @@ spec =
                 [ ([0], roll nat (roll nat (idData nat)))
                 ]
             )
+            -- testCase_checkAndSolve
+            --   "omega1"
+            --   (let rho = _ in omega nat (dat nat) rho "f" "x" _ )
+            --   _
+            --   _
         ]
     ]
 
@@ -297,7 +304,7 @@ roll delta cc = RollCoercion delta cc
 
 unroll delta cc = UnrollCoercion delta cc
 
-cov delta cc = CovariantCoercion delta cc
+cov delta cc = CovCoercion delta cc
 
 subArr ccX ccY = SubArrCoercion ccX ccY
 

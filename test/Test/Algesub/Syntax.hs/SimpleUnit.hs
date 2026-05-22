@@ -41,4 +41,4 @@ roll delta = RollCoercion delta
 
 unroll delta = UnrollCoercion delta
 
-cov delta cc = CovariantCoercion delta cc
+cov delta cc = CovCoercion delta cc

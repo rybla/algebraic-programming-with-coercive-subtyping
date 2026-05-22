@@ -14,3 +14,8 @@ unlessM mb m = do
 
 pPrintMap :: (Pretty k, Pretty v) => Doc -> Map k v -> Doc
 pPrintMap label m = m & Map.toList & fmap (\(k, v) -> (brackets (pPrint k) <> ":") <+> pPrint v) & vcat & hang label 4
+
+joinWith :: (Monoid t) => t -> [t] -> t
+joinWith _ [] = mempty
+joinWith _ [d] = d
+joinWith s (d : ds) = d <> s <> joinWith s ds

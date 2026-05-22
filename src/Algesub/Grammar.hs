@@ -5,6 +5,7 @@
 
 module Algesub.Grammar where
 
+import Algesub.Utility (joinWith)
 import Control.Lens (Lens', view)
 import Data.Function ((&))
 import Data.Functor ((<&>))
@@ -38,12 +39,14 @@ data Ty
       TyName
       -- | xi; X
       Ty
-  | -- | datatype (datatypes do NOT have type parameters); D
+  | -- | datatype (datatypes do *not* have type parameters); D
     DatTy TyName
   | -- | omega type variable; X
     OmegaTy TyName
   | -- | type variable
     VarTy TyVar
+  | -- | type parameter of datatype signature functor, which should *only* ever appear in `DataVariant`
+    DataParamTy
   deriving (Show, Eq, Ord)
 
 instance Pretty Ty where
@@ -53,6 +56,7 @@ instance Pretty Ty where
   pPrint (DatTy delta) = pPrint delta
   pPrint (OmegaTy rho) = pPrint rho
   pPrint (VarTy x) = pPrint x
+  pPrint DataParamTy = "#Self"
 
 data TyVar = TyVar Int
   deriving (Show, Eq, Ord)
@@ -120,17 +124,17 @@ instance LensPos (Tm pos) pos where
 --
 
 -- | Defines signature functor for a datatype.
-data Data pos = Data TyVar [DataVariant pos]
+data Data pos = Data [DataVariant pos]
   deriving (Show, Eq, Ord)
 
 instance Pretty (Data pos) where
-  pPrint (Data x vs) = "mu" <+> pPrint x <+> "." <+> hsep (fmap ("|" <+>) $ fmap pPrint vs)
+  pPrint (Data vs) = "mu" <+> pPrint DataParamTy <+> "." <+> joinWith " | " (fmap pPrint vs)
 
 data DataVariant pos = DataVariant TmName [Ty]
   deriving (Show, Eq, Ord)
 
 instance Pretty (DataVariant pos) where
-  pPrint (DataVariant c params) = pPrint c <> hsep (fmap (<> ",") $ fmap pPrint params)
+  pPrint (DataVariant c params) = pPrint c <+> joinWith " , " (fmap pPrint params)
 
 data Coercion
   = -- | catamorphism; (D => X) <: (D -> X)
@@ -152,7 +156,7 @@ data Coercion
       -- | X <: D
       Coercion
   | -- | map a coercion over a functor; X <: Y |- D X <: D Y
-    CovariantCoercion
+    CovCoercion
       -- | delta; D
       TyName
       -- X <: Y
@@ -175,7 +179,7 @@ instance Pretty Coercion where
   pPrint (CataCoercion delta xi) = parens $ "cata" <+> ("@" <> pPrint delta) <+> ("@" <> pPrint xi)
   pPrint (RollCoercion delta cc) = parens $ "roll" <+> ("@" <> pPrint delta) <+> pPrint cc
   pPrint (UnrollCoercion delta cc) = parens $ "unroll" <+> ("@" <> pPrint delta) <+> pPrint cc
-  pPrint (CovariantCoercion delta cc) = parens $ "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (CovCoercion delta cc) = parens $ "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
   pPrint (IdDataCoercion delta) = parens $ "idData" <+> ("@" <> pPrint delta)
   pPrint (IdOmegaCoercion rho) = parens $ "idOmega" <+> ("@" <> pPrint rho)
   pPrint (SubArrCoercion ccX ccY) = parens $ "subArr" <+> pPrint ccX <+> pPrint ccY
@@ -204,7 +208,7 @@ fromCoercionToArrow (RollCoercion delta cc) = (FAppTy delta xi, DatTy delta)
 fromCoercionToArrow (UnrollCoercion delta cc) = (DatTy delta, FAppTy delta xi)
   where
     (xi, _) = fromCoercionToArrow cc
-fromCoercionToArrow (CovariantCoercion delta c) = (FAppTy delta xi, FAppTy delta yi)
+fromCoercionToArrow (CovCoercion delta c) = (FAppTy delta xi, FAppTy delta yi)
   where
     (xi, yi) = fromCoercionToArrow c
 fromCoercionToArrow (IdDataCoercion delta) = (DatTy delta, DatTy delta)
