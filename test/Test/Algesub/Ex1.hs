@@ -6,6 +6,7 @@
 module Test.Algesub.Ex1 (spec) where
 
 import Algesub.Grammar
+import Algesub.Pos
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Algesub.SubtypeSolving qualified as SubtypeSolving
 import Algesub.Utility (pPrintMap)
@@ -18,12 +19,10 @@ import Control.Monad.Writer (MonadWriter (tell), WriterT (runWriterT))
 import Data.Function ((&))
 import Data.Map qualified as Map
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (assertFailure, testCase)
-import Text.PrettyPrint (Doc, hang, render, vcat, (<+>))
+import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
+import Text.PrettyPrint (Doc, hang, render, text, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
-
-type Pos = Int
 
 f1 = "f1" :: TmName
 
@@ -88,7 +87,7 @@ runT m =
 
 infer :: (Monad m) => Tm a -> T m (Ty, SubtypeInferring.StcInferEnv Pos)
 infer pre_a = do
-  a <- pre_a & annotateIntPos & flip evalStateT 0
+  a <- pre_a & annotatePos & flip evalStateT [0]
   tyResult <-
     SubtypeInferring.infer a
       & flip runReaderT initialStcInferCtx
@@ -101,9 +100,9 @@ infer pre_a = do
 
   return (ty, env)
 
-check :: (Monad m) => Tm a -> Ty -> T m (SubtypeInferring.StcInferEnv Pos)
+check :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos)
 check pre_a ty = do
-  a <- pre_a & annotateIntPos & flip evalStateT 0
+  a <- pre_a & annotatePos & flip evalStateT initialPos
   tyResult <-
     SubtypeInferring.check ty a
       & flip runReaderT initialStcInferCtx
@@ -114,11 +113,11 @@ check pre_a ty = do
     Left err -> throwError . pPrint $ err
     Right (ty', env) -> return (ty', env)
 
-  return env
+  return (a, env)
 
-checkAndSolve :: (Monad m) => Tm a -> Ty -> T m (Solution Pos)
+checkAndSolve :: (Monad m) => Tm pos -> Ty -> T m (Tm Pos, SubtypeInferring.StcInferEnv Pos, Solution Pos)
 checkAndSolve pre_a alpha = do
-  env <- check pre_a alpha
+  (a, env) <- check pre_a alpha
   tell [hang "constraints:" 4 $ bullets (pPrint <$> env._constraints)]
 
   result <-
@@ -140,7 +139,7 @@ checkAndSolve pre_a alpha = do
 
   tell [pPrintMap "solution" solution]
 
-  return solution
+  return (a, env, solution)
 
 testCase_infer :: Tm a -> Ty -> TestTree
 testCase_infer pre_a alpha = testCase (render $ "infer" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
@@ -153,12 +152,23 @@ testCase_infer pre_a alpha = testCase (render $ "infer" <+> pPrint pre_a <+> ":"
 
 testCase_checkAndSolve :: Tm a -> Ty -> Solution Pos -> TestTree
 testCase_checkAndSolve pre_a alpha sol = testCase (render $ "checkAndSolve" <+> pPrint pre_a <+> ":" <+> pPrint alpha) do
-  sol' <- checkAndSolve pre_a alpha & runT
+  (a, _, sol') <- checkAndSolve pre_a alpha & runT
+  let a' = applySolution sol a
   unless (sol' == sol) . assertFailure . render $
     hang "Found solution doesn't match expected solution" 4 . vcat $
-      [ pPrintMap "Found solution" sol',
-        pPrintMap "Expected solution" sol
+      [ pPrintMap "Found solution:" sol',
+        pPrintMap "Expected solution:" sol,
+        hang "Original term:" 4 $ pPrint a,
+        hang "Original term (show):" 4 $ text (show a),
+        hang "Expected solution term:" 4 $ pPrint a',
+        hang "Expected solution term (show):" 4 $ text (show a')
       ]
+
+testCase_applySolution :: Tm () -> Solution Pos -> Tm Pos -> TestTree
+testCase_applySolution aPre sol aSol = testCase (render $ "applySolution to" <+> pPrint aPre) do
+  a <- aPre & annotatePos & flip evalStateT [0]
+  let a' = applySolution sol a
+  a' @?= aSol
 
 spec :: TestTree
 spec =
@@ -168,9 +178,18 @@ spec =
             (lam "x" (dat nat) (var "x"))
             (arr (dat nat) (dat nat))
         ],
+      testGroup "applySolution" $
+        [ testCase_applySolution
+            (app (var f1) (var x1))
+            ( Map.fromList
+                [ ([0], idData nat)
+                ]
+            )
+            (CoercionTm [0, 0] (idData nat) (AppTm [0] (VarTm [1] f1) (VarTm [2] x1)))
+        ],
       testGroup "solve" $
-        [ testCase_checkAndSolve (var x1) (dat nat) (Map.fromList [(0, idData nat)]),
-          testCase_checkAndSolve (app (var f1) (var x1)) (dat nat) (Map.fromList [(0, idData nat)])
+        [ testCase_checkAndSolve (var x1) (dat nat) (Map.fromList [([0], idData nat)]),
+          testCase_checkAndSolve (app (var f1) (var x1)) (dat nat) (Map.fromList [([0], idData nat)])
         ]
     ]
 

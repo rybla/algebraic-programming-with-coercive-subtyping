@@ -6,7 +6,6 @@
 module Algesub.Grammar where
 
 import Control.Lens (Lens', view)
-import Control.Monad.State (MonadState, get, modify)
 import Data.Map (Map)
 import Data.String (IsString (fromString))
 import Text.PrettyPrint (hsep, parens, text, (<+>))
@@ -237,25 +236,4 @@ type IxConstraint pos = (Int, Constraint pos)
 instance LensPos (Constraint pos) pos where
   atPos ff (SubtypeConstraint p alpha beta) = (\p' -> SubtypeConstraint p' alpha beta) <$> ff p
 
-class AnnotateIntPos f where
-  annotateIntPos :: (MonadState Int m) => f a -> m (f Int)
-
-instance AnnotateIntPos Tm where
-  annotateIntPos (VarTm _ x) = VarTm <$> nextIntPos <*> return x
-  annotateIntPos (ConTm _ c args) = ConTm <$> nextIntPos <*> return c <*> (annotateIntPos `traverse` args)
-  annotateIntPos (LamTm _ x alpha b) = LamTm <$> nextIntPos <*> return x <*> return alpha <*> annotateIntPos b
-  annotateIntPos (AppTm _ f a) = AppTm <$> nextIntPos <*> annotateIntPos f <*> annotateIntPos a
-  annotateIntPos (OmegaTm _ delta xi rho f x b) = OmegaTm <$> nextIntPos <*> return delta <*> return xi <*> return rho <*> return f <*> return x <*> annotateIntPos b
-  annotateIntPos (LetTm _ x a alpha b) = LetTm <$> nextIntPos <*> return x <*> return a <*> annotateIntPos alpha <*> annotateIntPos b
-  annotateIntPos (CoercionTm _ c a) = CoercionTm <$> nextIntPos <*> return c <*> annotateIntPos a
-
-nextIntPos :: (MonadState Int m) => m Int
-nextIntPos = do
-  i <- get
-  modify (1 +)
-  return i
-
 type Solution pos = Map pos Coercion
-
-applySolution :: Solution pos -> Tm pos -> Tm pos
-applySolution = undefined
