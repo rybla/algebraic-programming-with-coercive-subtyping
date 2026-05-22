@@ -6,23 +6,25 @@ module Algesub.SubtypeSolving.Impl where
 import Algesub.Chronolog
 import Algesub.Grammar qualified as G
 import Algesub.SubtypeSolving.Common
+import Algesub.Utility (pPrintMap)
 import Chronolog.Common.Msg (Msg)
 import Chronolog.Common.Msg qualified as Msg
-import Chronolog.Engine qualified as CgE
+import Chronolog.Engine qualified as Cg
 import Chronolog.Grammar qualified as Cg
 import Control.Lens (makeLenses, to, view, (%=), (.=))
 import Control.Monad (unless)
-import Control.Monad.Except (ExceptT, MonadError (throwError), runExceptT)
+import Control.Monad.Except (ExceptT, MonadError (throwError), liftEither, runExceptT)
 import Control.Monad.Reader (ReaderT, asks)
-import Control.Monad.State (MonadState (put), StateT, execStateT, get, gets)
+import Control.Monad.State (StateT, gets)
 import Control.Monad.Trans (lift)
 import Control.Monad.Writer (MonadWriter, WriterT, runWriterT, tell)
 import Data.Foldable (traverse_)
 import Data.Function ((&))
+import Data.Map (Map)
 import Data.Map qualified as Map
 import ListT (ListT)
 import ListT qualified
-import Text.PrettyPrint (hang, (<+>))
+import Text.PrettyPrint (hang, vcat, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
 import Utility (bullets)
 
@@ -39,7 +41,7 @@ data StcSolveImplEnv pos = StcSolveImplEnv
 
 instance Pretty (StcSolveImplEnv pos) where
   pPrint env =
-    hang "Solver implemenetation environment:" 4 $
+    hang "Solver implementation environment:" 4 $
       bullets
         [ hang "engine environment:" 4 $ pPrint env._engineEnv
         ]
@@ -47,7 +49,7 @@ instance Pretty (StcSolveImplEnv pos) where
 data StcSolveImplErr pos
   = CatastrophicCgStcSolveErr Msg
   | StagnationStcSolveErr [Goal]
-  | CgStcSolveErr CgE.Error EngineEnv EngineTrace
+  | CgStcSolveErr Cg.Error EngineEnv EngineTrace
   deriving (Show, Eq, Ord)
 
 instance Pretty (StcSolveImplErr pos) where
@@ -74,6 +76,10 @@ type StcSolveImplT pos m =
         )
     )
 
+type PsgResult = (Int, Map Var Expr)
+
+type PsgT pos m = ExceptT PsgResult (StcSolveImplT pos m)
+
 --------------------------------------------------------------------------------
 -- Solver Algorithm
 --------------------------------------------------------------------------------
@@ -81,88 +87,95 @@ type StcSolveImplT pos m =
 solveOuter :: forall pos m. (MonadWriter [Msg] m) => StcSolveImplT pos m ()
 solveOuter = do
   lift . lift . lift . lift . lift $ tell [Msg.mk 0 $ hang "solveOuter" 4 mempty]
+
   solveInner
 
-  -- drain suspendedGoals
-  suspendedGoals <- gets (view (engineEnv . to CgE.suspendedGoals))
-  engineEnv %= \env -> env {CgE.suspendedGoals = []}
+  gets (view (engineEnv . to Cg.suspendedGoals . to null)) >>= \case
+    True ->
+      lift . lift . lift . lift . lift $
+        tell [Msg.mk 0 "all done; no more active goals"]
+    False -> do
+      suspendedGoals <- gets (view (engineEnv . to Cg.suspendedGoals))
 
-  let resumeGoal :: Goal -> StateT Bool (StcSolveImplT pos m) ()
-      resumeGoal goal = do
-        lift . lift . lift . lift . lift . lift $ tell [Msg.mk 0 $ hang "resumeGoal" 4 $ pPrint goal]
-        lift $ engineEnv %= \env -> env {CgE.activeGoals = goal : env.activeGoals}
+      lift . lift . lift . lift . lift $
+        tell
+          [ Msg.mk 0 $
+              hang "process suspended goals" 4 $
+                vcat
+                  [ hang "suspendedGoals:" 4 $ bullets $ fmap pPrint suspendedGoals
+                  ]
+          ]
 
-      addSubst :: Var -> Expr -> StateT Bool (StcSolveImplT pos m) ()
-      addSubst x e = do
-        lift . lift . lift . lift . lift . lift $ tell [Msg.mk 0 $ hang "addSubst" 4 $ pPrint x <+> " := " <+> pPrint e]
-        put True
-        lift $ engineEnv %= \env -> (env {CgE.sigma = let Cg.Subst s = env.sigma in Cg.Subst (s & Map.insert x e)} :: EngineEnv)
+      let phase :: (Goal -> Maybe (Map Var Expr)) -> PsgT pos m ()
+          phase k = do
+            suspendedGoals & zip [0 ..] & traverse_ \(i, goal) -> case k goal of
+              Nothing -> return ()
+              Just s -> liftEither . Left $ (i, s)
 
-      phase :: (Goal -> Maybe (StateT Bool (StcSolveImplT pos m) ())) -> StateT Bool (StcSolveImplT pos m) ()
-      phase k = do
-        suspendedGoals & traverse_ \goal ->
-          get >>= \case
-            True -> do
-              -- already made progres, so don't do anything else yet
-              return ()
-            False -> sequence_ $ k goal
+      psgResult <- runExceptT do
+        -- R <: X refined by X := R
+        phase \case
+          goal | Subtype _ (OmegaTy rho) (Cg.VarExpr x) <- goal.atom -> Just $ Map.singleton x (OmegaTy rho)
+          _ -> Nothing
 
-  progress <- flip execStateT False do
-    -- R <: X refined by X := R
-    phase \case
-      goal | Subtype _ (OmegaTy rho) (Cg.VarExpr x) <- goal.atom -> Just do
-        addSubst x (OmegaTy rho)
-        resumeGoal goal
-      _ -> Nothing
-    -- X <: R refined by X := R
-    phase \case
-      goal | Subtype _ (Cg.VarExpr x) (OmegaTy rho) <- goal.atom -> Just do
-        addSubst x (OmegaTy rho)
-        resumeGoal goal
-      _ -> Nothing
-    -- D <: X refined by X := D
-    phase \case
-      goal | Subtype _ (DatTy delta) (Cg.VarExpr x) <- goal.atom -> Just do
-        addSubst x (DatTy delta)
-        resumeGoal goal
-      _ -> Nothing
-    -- D A <: X refined by X := D A
-    phase \case
-      goal | Subtype _ (FAppTy delta alpha) (Cg.VarExpr x) <- goal.atom -> Just do
-        addSubst x (FAppTy delta alpha)
-        resumeGoal goal
-      _ -> Nothing
-    -- X <: D A refined by X := D A
-    phase \case
-      goal | Subtype _ (Cg.VarExpr x) (FAppTy delta alpha) <- goal.atom -> Just do
-        addSubst x (FAppTy delta alpha)
-        resumeGoal goal
-      _ -> Nothing
-    -- X <: D refined by X := D
-    phase \case
-      goal | Subtype _ (Cg.VarExpr x) (DatTy delta) <- goal.atom -> Just do
-        addSubst x (DatTy delta)
-        resumeGoal goal
-      _ -> Nothing
-    -- X <: Y refined by X := Y
-    phase \case
-      goal | Subtype _ (Cg.VarExpr x) (Cg.VarExpr y) <- goal.atom -> Just do
-        addSubst x (Cg.VarExpr y)
-        resumeGoal goal
-      _ -> Nothing
+        -- X <: R refined by X := R
+        phase \case
+          goal | Subtype _ (Cg.VarExpr x) (OmegaTy rho) <- goal.atom -> Just $ Map.singleton x (OmegaTy rho)
+          _ -> Nothing
 
-    return ()
+        -- D <: X refined by X := D
+        phase \case
+          goal | Subtype _ (DatTy delta) (Cg.VarExpr x) <- goal.atom -> Just $ Map.singleton x (DatTy delta)
+          _ -> Nothing
 
-  -- apply new substitution to all goals
-  do
-    sigma <- gets (view (engineEnv . to (\env -> env.sigma)))
-    engineEnv %= CgE.substEnv sigma
+        -- D A <: X refined by X := D A
+        phase \case
+          goal | Subtype _ (FAppTy delta alpha) (Cg.VarExpr x) <- goal.atom -> Just $ Map.singleton x (FAppTy delta alpha)
+          _ -> Nothing
 
-  done <- gets (view (engineEnv . to CgE.activeGoals . to null))
+        -- X <: D A refined by X := D A
+        phase \case
+          goal | Subtype _ (Cg.VarExpr x) (FAppTy delta alpha) <- goal.atom -> Just $ Map.singleton x (FAppTy delta alpha)
+          _ -> Nothing
 
-  unless (progress || done) $ throwError (StagnationStcSolveErr suspendedGoals)
+        -- X <: D refined by X := D
+        phase \case
+          goal | Subtype _ (Cg.VarExpr x) (DatTy delta) <- goal.atom -> Just $ Map.singleton x (DatTy delta)
+          _ -> Nothing
 
-  unless done solveOuter
+        -- X <: Y refined by X := Y
+        phase \case
+          goal | Subtype _ (Cg.VarExpr x) (Cg.VarExpr y) <- goal.atom -> Just $ Map.singleton x (Cg.VarExpr y)
+          _ -> Nothing
+
+        return ()
+
+      (i, s) <- psgResult & either return (const (throwError $ StagnationStcSolveErr suspendedGoals))
+      lift . lift . lift . lift . lift $
+        tell
+          [ Msg.mk 0 $
+              hang "result of processing suspended goals:" 4 . vcat $
+                [ "refined goal index:" <+> pPrint i,
+                  "refined goal:" <+> pPrint (suspendedGoals !! i),
+                  pPrintMap "refinement substitution:" s
+                ]
+          ]
+      -- resume all suspended goals
+      engineEnv %= \env -> env {Cg.activeGoals = suspendedGoals}
+      engineEnv %= Cg.substEnv (Cg.Subst s)
+
+      do
+        activeGoals <- gets (view (engineEnv . to Cg.activeGoals))
+        lift . lift . lift . lift . lift $
+          tell
+            [ Msg.mk 0 $
+                hang "after processing suspended goals" 4 $
+                  vcat
+                    [ hang "activeGoals:" 4 $ bullets $ fmap pPrint activeGoals
+                    ]
+            ]
+
+      solveOuter
 
 -- | Repeat solveInnerStep until there are no more active goals.
 solveInner :: (MonadWriter [Msg] m) => StcSolveImplT pos m ()
@@ -177,8 +190,8 @@ solveInnerStep = do
   lift . lift . lift . lift . lift $ tell [Msg.mk 0 $ hang "solveInnerStep" 4 mempty]
   cfg <- asks _engineConfig
   env <- gets _engineEnv
-  result :: (Either Msg (Either (CgE.Error, EngineEnv) [EngineEnv], EngineTrace), [Msg]) <-
-    CgE.runEnv cfg env
+  result :: (Either Msg (Either (Cg.Error, EngineEnv) [EngineEnv], EngineTrace), [Msg]) <-
+    Cg.runEnv cfg env
       & runWriterT
       & runExceptT
       & runWriterT

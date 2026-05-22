@@ -8,7 +8,6 @@ module Test.Algesub.Ex1 (spec) where
 import Algesub.Grammar
 import Algesub.SubtypeInferring qualified as SubtypeInferring
 import Algesub.SubtypeSolving qualified as SubtypeSolving
-import Algesub.SubtypeSolving.Common (Solution)
 import Algesub.Utility (pPrintMap)
 import Chronolog.Engine (Gas (FiniteGas))
 import Control.Monad (unless)
@@ -63,7 +62,7 @@ initialStcSolveCtx =
               ]
           )
         ],
-      _initialGas = FiniteGas 50
+      _initialGas = FiniteGas 10
     }
 
 initialStcSolveEnv :: SubtypeSolving.StcSolveEnv Pos

@@ -6,10 +6,7 @@ import Chronolog.Grammar (pattern (:%))
 import Chronolog.Grammar qualified as Cg
 import Data.Function ((&))
 import Data.List (stripPrefix)
-import Data.Map (Map)
 import Text.Read (readMaybe)
-
-type Solution pos = Map pos G.Coercion
 
 class IsoExpr a where
   toExpr :: a -> Expr

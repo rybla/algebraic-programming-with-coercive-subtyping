@@ -73,13 +73,11 @@ infer (LamTm _ x alpha b) = do
     locally termScope ((x, alpha) :) $
       infer b
   return $ ArrTy alpha beta
-infer (AppTm pApp f a) = do
+infer (AppTm _ f a) = do
   alpha <- freshVarTy
   beta <- freshVarTy
   phi <- infer f
-  -- function
-  assertSubtype pApp phi (ArrTy alpha beta)
-  -- argument
+  assertSubtype (getPos f) phi (ArrTy alpha beta)
   check alpha a
   return beta
 infer (OmegaTm _ delta xi rho f x b) = do

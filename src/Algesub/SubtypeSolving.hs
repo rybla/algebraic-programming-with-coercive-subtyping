@@ -40,7 +40,7 @@ data StcSolveEnv pos = StcSolveEnv {}
 
 data StcSolveErr pos
   = ImplErrStcSolveErr [Impl.StcSolveImplErr pos]
-  | AmbiguousStcSolveErr [(Impl.StcSolveImplEnv pos, Solution pos)]
+  | AmbiguousStcSolveErr [(Impl.StcSolveImplEnv pos, G.Solution pos)]
   | DecodingCoercionStcSolveErr String AsCg.Expr
   | UnsolvedCoercionStcSolveErr AsCg.Subst AsCg.Var (G.IxConstraint pos)
   deriving (Show, Eq, Ord)
@@ -50,7 +50,7 @@ instance (Pretty pos) => Pretty (StcSolveErr pos) where
     hang "Implementation errors: " 4 $
       bullets (fmap pPrint errs)
   pPrint (AmbiguousStcSolveErr results) =
-    hang "Ambigious solutions: " 4 $
+    hang "Ambiguous solutions: " 4 $
       bullets
         ( fmap
             ( \(env, sol) ->
@@ -96,7 +96,7 @@ type StcSolveT pos m =
 solve ::
   (MonadWriter [Msg] m, Show pos, Ord pos) =>
   [G.Constraint pos] ->
-  StcSolveT pos m (Solution pos)
+  StcSolveT pos m (G.Solution pos)
 solve cs = do
   tell
     [ Msg.mk 0 $
@@ -170,7 +170,7 @@ decodeCgSubst ::
   (Ord pos, Monad m, Show pos) =>
   AsCg.Subst ->
   [G.IxConstraint pos] ->
-  StcSolveT pos m (Solution pos)
+  StcSolveT pos m (G.Solution pos)
 decodeCgSubst (Cg.Subst sigma) =
   flip foldlM Map.empty \sol ic@(_, c) ->
     let x = fromIxConstraintToVar ic

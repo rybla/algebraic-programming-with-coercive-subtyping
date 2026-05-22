@@ -7,6 +7,7 @@ module Algesub.Grammar where
 
 import Control.Lens (Lens', view)
 import Control.Monad.State (MonadState, get, modify)
+import Data.Map (Map)
 import Data.String (IsString (fromString))
 import Text.PrettyPrint (hsep, parens, text, (<+>))
 import Text.PrettyPrint.HughesPJClass (Pretty (pPrint))
@@ -98,10 +99,10 @@ instance Pretty (Tm pos) where
   pPrint (VarTm _ x) = pPrint x
   pPrint (ConTm _ c args) = pPrint c <> parens (hsep $ fmap (<> ",") $ fmap pPrint args)
   pPrint (LamTm _ x alpha b) = parens ("λ" <+> pPrint x <+> ":" <+> pPrint alpha <+> "." <+> pPrint b)
-  pPrint (AppTm _ f a) = parens (pPrint f) <+> pPrint a
+  pPrint (AppTm _ f a) = parens $ pPrint f <+> pPrint a
   pPrint (OmegaTm _ delta xi rho f x b) = parens ("ω" <+> parens (pPrint f <+> ":" <+> pPrint (ArrTy (OmegaTy rho) xi)) <+> parens (pPrint x <+> ":" <+> pPrint (FAppTy delta (OmegaTy rho))) <+> "in" <+> pPrint b)
   pPrint (LetTm _ x alpha a b) = parens ("let" <+> pPrint x <+> ":" <+> pPrint alpha <+> "=" <+> pPrint a <+> "in" <+> pPrint b)
-  pPrint (CoercionTm _ cc a) = parens (pPrint cc) <+> pPrint a
+  pPrint (CoercionTm _ cc a) = pPrint cc <+> pPrint a
 
 instance LensPos (Tm pos) pos where
   atPos ff (VarTm p x) = (\p' -> VarTm p' x) <$> ff p
@@ -170,13 +171,13 @@ data Coercion
   deriving (Show, Eq, Ord)
 
 instance Pretty Coercion where
-  pPrint (CataCoercion delta xi) = "cata" <+> ("@" <> pPrint delta) <+> ("@" <> pPrint xi)
-  pPrint (RollCoercion delta cc) = "roll" <+> ("@" <> pPrint delta) <+> pPrint cc
-  pPrint (UnrollCoercion delta cc) = "unroll" <+> ("@" <> pPrint delta) <+> pPrint cc
-  pPrint (CovariantCoercion delta cc) = "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
-  pPrint (IdDataCoercion delta) = "idData" <+> ("@" <> pPrint delta)
-  pPrint (IdOmegaCoercion rho) = "idOmega" <+> ("@" <> pPrint rho)
-  pPrint (SubArrCoercion ccX ccY) = "subArr" <+> pPrint ccX <+> pPrint ccY
+  pPrint (CataCoercion delta xi) = parens $ "cata" <+> ("@" <> pPrint delta) <+> ("@" <> pPrint xi)
+  pPrint (RollCoercion delta cc) = parens $ "roll" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (UnrollCoercion delta cc) = parens $ "unroll" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (CovariantCoercion delta cc) = parens $ "cov" <+> ("@" <> pPrint delta) <+> pPrint cc
+  pPrint (IdDataCoercion delta) = parens $ "idData" <+> ("@" <> pPrint delta)
+  pPrint (IdOmegaCoercion rho) = parens $ "idOmega" <+> ("@" <> pPrint rho)
+  pPrint (SubArrCoercion ccX ccY) = parens $ "subArr" <+> pPrint ccX <+> pPrint ccY
 
 isIdCoercion :: Coercion -> Bool
 isIdCoercion (IdDataCoercion _) = True
@@ -253,3 +254,8 @@ nextIntPos = do
   i <- get
   modify (1 +)
   return i
+
+type Solution pos = Map pos Coercion
+
+applySolution :: Solution pos -> Tm pos -> Tm pos
+applySolution = undefined
