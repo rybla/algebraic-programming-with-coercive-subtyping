@@ -84,6 +84,7 @@ substituteDataParamTy _ (OmegaTy rho) = OmegaTy rho
 substituteDataParamTy _ (VarTy x) = VarTy x
 substituteDataParamTy x DataParamTy = VarTy x
 
+-- TODO: pattern-matching term
 data Tm pos
   = -- | variable; x
     VarTm pos TmName
