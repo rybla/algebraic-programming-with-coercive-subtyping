@@ -126,7 +126,7 @@ solve cs = do
                 let viceVersa f g = (f alpha && g beta) || (g alpha && f beta)
                  in or
                       [ isVarTy alpha && isVarTy beta,
-                        isVarTy `viceVersa` isOmegaTy,
+                        -- isVarTy `viceVersa` isOmegaTy, -- TODO: remove this since R doesn't have structure
                         isVarTy `viceVersa` isDatTy,
                         isVarTy `viceVersa` isFAppTy
                       ]

@@ -112,6 +112,7 @@ solveOuter = do
               Nothing -> return ()
               Just s -> liftEither . Left $ (i, s)
 
+      -- TODO: don't have to handle R actually, since not suspended, since doesn't have subtyping structure
       psgResult <- runExceptT do
         -- R <: X refined by X := R
         phase \case

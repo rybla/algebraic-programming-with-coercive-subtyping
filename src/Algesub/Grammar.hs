@@ -194,6 +194,7 @@ data Coercion
     SubArrCoercion
       Coercion
       Coercion
+  -- TODO: add rule for SubAlgCoercion
   deriving (Show, Eq, Ord)
 
 instance Pretty Coercion where
@@ -211,6 +212,7 @@ isIdCoercion (IdOmegaCoercion _) = True
 isIdCoercion (SubArrCoercion ccX ccY) = isIdCoercion ccX && isIdCoercion ccY
 isIdCoercion _ = False
 
+-- TODO: handle other identities as well, such as cov id id
 removeIdCoercions :: Tm pos -> Tm pos
 removeIdCoercions (VarTm pos x) = VarTm pos x
 removeIdCoercions (ConTm pos delta c args) = ConTm pos delta c (args <&> removeIdCoercions)
