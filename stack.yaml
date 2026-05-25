@@ -17,8 +17,7 @@
 #
 # snapshot: ./custom-snapshot.yaml
 # snapshot: https://example.com/snapshots/2024-01-01.yaml
-snapshot:
-  url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/lts/23/25.yaml
+resolver: nightly-2025-12-30
 
 # User packages to be built.
 # Various formats can be used as shown in the example below.
@@ -44,7 +43,7 @@ packages:
 
 extra-deps:
   - git: https://github.com/rybla/chronolog.git
-    commit: 9192b4eac886b65d866472b13e0dbd931740925b
+    commit: d81f2185ff37b36556e17cece08c855a2e3fced1
 
 # Override default flag values for project packages and extra-deps
 # flags: {}
